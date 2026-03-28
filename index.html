@@ -1,0 +1,2362 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MTN FibreNet Geolocator Engine</title>
+<style>
+@font-face {
+  font-family: 'MTN Brighter Sans';
+  src: local('MTN Brighter Sans');
+  font-weight: 300;
+}
+@font-face {
+  font-family: 'MTN Brighter Sans';
+  src: local('MTN Brighter Sans');
+  font-weight: 400;
+}
+@font-face {
+  font-family: 'MTN Brighter Sans';
+  src: local('MTN Brighter Sans Bold');
+  font-weight: 700;
+}
+
+/* Fallback stack that mimics MTN Brighter Sans geometry */
+:root {
+  --font-mtn: 'MTN Brighter Sans', 'Barlow', 'DM Sans', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Fira Mono', 'Courier New', monospace;
+
+  /* MTN Brand */
+  --mtn-yellow:      #FFCB00;
+  --mtn-yellow-deep: #E6B800;
+  --mtn-yellow-pale: #FFF8D6;
+  --mtn-black:       #000000;
+  --mtn-navy:        #0C1929;
+  --mtn-navy-mid:    #152336;
+  --mtn-navy-light:  #1E3350;
+
+  /* UI Semantic */
+  --covered:      #16A34A;
+  --covered-bg:   #DCFCE7;
+  --near:         #D97706;
+  --near-bg:      #FEF3C7;
+  --not-covered:  #DC2626;
+  --not-covered-bg:#FEE2E2;
+  --info:         #1D4ED8;
+  --info-bg:      #DBEAFE;
+
+  /* Surfaces */
+  --bg:           #F4F3EF;
+  --bg-card:      #FFFFFF;
+  --border:       #E4E2DA;
+  --border-mid:   #D0CEC5;
+  --text-1:       #0A0A0A;
+  --text-2:       #4A4845;
+  --text-3:       #9A9790;
+  --text-inv:     #FFFFFF;
+
+  /* Sidebar */
+  --sb-bg:        #0C1929;
+  --sb-hover:     #152336;
+  --sb-active:    #1E3350;
+  --sb-text:      #8BA5C0;
+  --sb-text-on:   #FFFFFF;
+  --sb-accent:    #FFCB00;
+  --sb-w:         252px;
+  --hdr-h:        58px;
+
+  /* Effects */
+  --shadow-xs: 0 1px 2px rgba(0,0,0,.05);
+  --shadow-sm: 0 1px 4px rgba(0,0,0,.08), 0 1px 2px rgba(0,0,0,.04);
+  --shadow-md: 0 4px 16px rgba(0,0,0,.10), 0 1px 4px rgba(0,0,0,.06);
+  --shadow-lg: 0 12px 40px rgba(0,0,0,.18), 0 4px 12px rgba(0,0,0,.08);
+  --r-sm: 6px;
+  --r-md: 10px;
+  --r-lg: 14px;
+  --r-xl: 20px;
+  --r-2xl: 28px;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html { scroll-behavior: smooth; }
+
+body {
+  font-family: var(--font-mtn);
+  background: var(--bg);
+  color: var(--text-1);
+  font-size: 14px;
+  line-height: 1.55;
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ─────────────────────────────────────────
+   AUTH SCREENS
+───────────────────────────────────────── */
+.auth-shell {
+  display: none;
+  min-height: 100vh;
+  background: var(--mtn-navy);
+  position: relative;
+  overflow: hidden;
+}
+
+.auth-shell.visible { display: flex; }
+
+/* Geometric background pattern */
+.auth-bg {
+  position: absolute; inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.auth-bg-hex {
+  position: absolute;
+  border: 1px solid rgba(255,203,0,0.08);
+  transform: rotate(45deg);
+}
+
+.auth-bg-glow {
+  position: absolute;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255,203,0,0.12) 0%, transparent 70%);
+}
+
+.auth-split {
+  display: flex;
+  width: 100%;
+  min-height: 100vh;
+  position: relative;
+  z-index: 1;
+}
+
+/* Left Brand Panel */
+.auth-brand {
+  width: 45%;
+  padding: 60px 56px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  position: relative;
+}
+
+.auth-brand-logo {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.auth-logo-mark {
+  width: 48px; height: 48px;
+  background: var(--mtn-yellow);
+  border-radius: 12px;
+  display: flex; align-items: center; justify-content: center;
+}
+
+.auth-logo-mark svg { width: 24px; height: 24px; }
+
+.auth-logo-text { display: flex; flex-direction: column; }
+.auth-logo-name {
+  font-size: 15px;
+  font-weight: 700;
+  color: #FFFFFF;
+  letter-spacing: 0.02em;
+  line-height: 1.2;
+}
+.auth-logo-sub {
+  font-size: 10px;
+  color: rgba(255,255,255,0.35);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  font-weight: 400;
+  margin-top: 2px;
+}
+
+.auth-brand-center {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 60px 0;
+}
+
+.auth-brand-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(255,203,0,0.12);
+  border: 1px solid rgba(255,203,0,0.25);
+  border-radius: 99px;
+  padding: 5px 14px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--mtn-yellow);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  margin-bottom: 28px;
+  width: fit-content;
+}
+
+.auth-brand-tag-dot {
+  width: 6px; height: 6px;
+  background: var(--mtn-yellow);
+  border-radius: 50%;
+  animation: blink 1.8s ease-in-out infinite;
+}
+
+@keyframes blink {
+  0%,100% { opacity: 1; } 50% { opacity: 0.3; }
+}
+
+.auth-headline {
+  font-size: 44px;
+  font-weight: 700;
+  color: #FFFFFF;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  margin-bottom: 20px;
+}
+
+.auth-headline span {
+  color: var(--mtn-yellow);
+  position: relative;
+}
+
+.auth-desc {
+  font-size: 15px;
+  color: rgba(255,255,255,0.5);
+  line-height: 1.7;
+  max-width: 380px;
+  margin-bottom: 40px;
+  font-weight: 400;
+}
+
+.auth-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 16px;
+}
+
+.auth-stat {
+  background: rgba(255,255,255,0.05);
+  border: 1px solid rgba(255,255,255,0.08);
+  border-radius: var(--r-lg);
+  padding: 16px;
+}
+
+.auth-stat-val {
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--mtn-yellow);
+  line-height: 1;
+  margin-bottom: 4px;
+}
+
+.auth-stat-lbl {
+  font-size: 11px;
+  color: rgba(255,255,255,0.35);
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  font-weight: 600;
+}
+
+.auth-brand-footer {
+  font-size: 11.5px;
+  color: rgba(255,255,255,0.2);
+}
+
+/* Right Form Panel */
+.auth-form-panel {
+  flex: 1;
+  background: var(--bg-card);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 60px 56px;
+  position: relative;
+}
+
+.auth-form-panel::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; bottom: 0;
+  width: 1px;
+  background: linear-gradient(to bottom, transparent, rgba(255,203,0,0.4), transparent);
+}
+
+.auth-form-box {
+  width: 100%;
+  max-width: 400px;
+}
+
+.auth-form-title {
+  font-size: 26px;
+  font-weight: 700;
+  color: var(--text-1);
+  margin-bottom: 6px;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.auth-form-sub {
+  font-size: 14px;
+  color: var(--text-2);
+  margin-bottom: 36px;
+  line-height: 1.5;
+}
+
+.auth-form-sub strong { color: var(--text-1); font-weight: 600; }
+
+/* Form Fields */
+.f-group { margin-bottom: 18px; }
+
+.f-label {
+  display: block;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-2);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  margin-bottom: 7px;
+}
+
+.f-input-wrap { position: relative; }
+
+.f-input {
+  width: 100%;
+  padding: 11px 14px;
+  border: 1.5px solid var(--border);
+  border-radius: var(--r-md);
+  font-family: var(--font-mtn);
+  font-size: 14px;
+  color: var(--text-1);
+  background: var(--bg);
+  transition: all 0.15s;
+  outline: none;
+}
+
+.f-input:focus {
+  border-color: var(--mtn-yellow-deep);
+  background: #FFFEF5;
+  box-shadow: 0 0 0 3px rgba(255,203,0,0.15);
+}
+
+.f-input.has-icon { padding-left: 40px; }
+
+.f-icon {
+  position: absolute;
+  left: 13px;
+  top: 50%; transform: translateY(-50%);
+  width: 16px; height: 16px;
+  color: var(--text-3);
+  pointer-events: none;
+}
+
+.f-eye {
+  position: absolute;
+  right: 13px;
+  top: 50%; transform: translateY(-50%);
+  width: 16px; height: 16px;
+  color: var(--text-3);
+  cursor: pointer;
+  transition: color 0.15s;
+}
+.f-eye:hover { color: var(--text-2); }
+
+.f-hint {
+  font-size: 11.5px;
+  color: var(--text-3);
+  margin-top: 5px;
+  line-height: 1.4;
+}
+
+.f-error {
+  font-size: 11.5px;
+  color: var(--not-covered);
+  margin-top: 5px;
+  display: none;
+}
+
+.f-error.visible { display: block; }
+
+.f-select {
+  width: 100%;
+  padding: 11px 14px;
+  border: 1.5px solid var(--border);
+  border-radius: var(--r-md);
+  font-family: var(--font-mtn);
+  font-size: 14px;
+  color: var(--text-1);
+  background: var(--bg);
+  outline: none;
+  appearance: none;
+  cursor: pointer;
+}
+
+.f-select:focus {
+  border-color: var(--mtn-yellow-deep);
+  box-shadow: 0 0 0 3px rgba(255,203,0,0.15);
+}
+
+/* Buttons */
+.btn-mtn {
+  width: 100%;
+  padding: 13px;
+  background: var(--mtn-yellow);
+  color: var(--mtn-black);
+  border: none;
+  border-radius: var(--r-md);
+  font-family: var(--font-mtn);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  letter-spacing: 0.02em;
+}
+
+.btn-mtn:hover {
+  background: var(--mtn-yellow-deep);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 16px rgba(255,203,0,0.35);
+}
+
+.btn-mtn:active { transform: translateY(0); }
+
+.btn-mtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
+.btn-outline {
+  width: 100%;
+  padding: 11px;
+  background: transparent;
+  color: var(--text-2);
+  border: 1.5px solid var(--border);
+  border-radius: var(--r-md);
+  font-family: var(--font-mtn);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.btn-outline:hover {
+  background: var(--bg);
+  border-color: var(--border-mid);
+  color: var(--text-1);
+}
+
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 20px 0;
+}
+
+.auth-divider::before,
+.auth-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+
+.auth-divider span {
+  font-size: 12px;
+  color: var(--text-3);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.auth-link {
+  font-size: 13px;
+  color: var(--text-2);
+  text-align: center;
+  margin-top: 20px;
+}
+
+.auth-link a {
+  color: var(--mtn-navy-light);
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.auth-link a:hover { text-decoration: underline; }
+
+.auth-forgot {
+  text-align: right;
+  margin-top: -10px;
+  margin-bottom: 20px;
+}
+
+.auth-forgot a {
+  font-size: 12.5px;
+  color: var(--text-3);
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.auth-forgot a:hover { color: var(--mtn-navy-light); }
+
+/* Password strength */
+.pw-strength {
+  margin-top: 8px;
+  display: none;
+}
+
+.pw-strength.visible { display: block; }
+
+.pw-bars {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 4px;
+}
+
+.pw-bar {
+  flex: 1;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--border);
+  transition: background 0.3s;
+}
+
+.pw-bar.weak  { background: var(--not-covered); }
+.pw-bar.fair  { background: var(--near); }
+.pw-bar.good  { background: var(--covered); }
+.pw-bar.great { background: var(--covered); }
+
+.pw-label {
+  font-size: 11px;
+  color: var(--text-3);
+  font-weight: 600;
+}
+
+/* Invite chip */
+.invite-chip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--mtn-yellow-pale);
+  border: 1.5px solid rgba(255,203,0,0.4);
+  border-radius: var(--r-md);
+  padding: 12px 14px;
+  margin-bottom: 28px;
+}
+
+.invite-avatar {
+  width: 36px; height: 36px;
+  border-radius: 50%;
+  background: var(--mtn-yellow);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--mtn-black);
+  flex-shrink: 0;
+}
+
+.invite-info { flex: 1; min-width: 0; }
+.invite-name { font-size: 13px; font-weight: 700; color: var(--text-1); }
+.invite-email { font-size: 11.5px; color: var(--text-2); font-family: var(--font-mono); }
+.invite-role { font-size: 11px; color: var(--text-3); margin-top: 1px; }
+
+/* OTP inputs */
+.otp-row {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  margin: 24px 0;
+}
+
+.otp-input {
+  width: 50px; height: 56px;
+  border: 2px solid var(--border);
+  border-radius: var(--r-md);
+  text-align: center;
+  font-family: var(--font-mtn);
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--text-1);
+  background: var(--bg);
+  outline: none;
+  transition: all 0.15s;
+}
+
+.otp-input:focus {
+  border-color: var(--mtn-yellow-deep);
+  background: #FFFEF5;
+  box-shadow: 0 0 0 3px rgba(255,203,0,0.15);
+}
+
+/* ─────────────────────────────────────────
+   APP SHELL
+───────────────────────────────────────── */
+.app-shell {
+  display: none;
+  min-height: 100vh;
+}
+
+.app-shell.visible { display: flex; }
+
+/* SIDEBAR */
+.sidebar {
+  width: var(--sb-w);
+  background: var(--sb-bg);
+  display: flex;
+  flex-direction: column;
+  position: fixed;
+  top: 0; left: 0; bottom: 0;
+  z-index: 100;
+  overflow: hidden;
+}
+
+/* subtle diagonal texture on sidebar */
+.sidebar::before {
+  content: '';
+  position: absolute; inset: 0;
+  background-image: repeating-linear-gradient(
+    -45deg,
+    transparent,
+    transparent 30px,
+    rgba(255,255,255,0.012) 30px,
+    rgba(255,255,255,0.012) 31px
+  );
+  pointer-events: none;
+}
+
+.sb-logo {
+  padding: 20px 22px 18px;
+  border-bottom: 1px solid rgba(255,255,255,0.06);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.sb-logo-mark {
+  width: 36px; height: 36px;
+  background: var(--mtn-yellow);
+  border-radius: 9px;
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 0 2px 8px rgba(255,203,0,0.35);
+}
+
+.sb-logo-mark svg { width: 18px; height: 18px; }
+
+.sb-logo-text { display: flex; flex-direction: column; line-height: 1; }
+.sb-logo-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: #FFFFFF;
+  letter-spacing: 0.01em;
+}
+.sb-logo-sub {
+  font-size: 9.5px;
+  color: rgba(255,255,255,0.3);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  margin-top: 3px;
+  font-weight: 400;
+}
+
+/* GIS Status Pill in sidebar */
+.sb-gis-pill {
+  margin: 12px 22px;
+  background: rgba(22,163,74,0.15);
+  border: 1px solid rgba(22,163,74,0.25);
+  border-radius: 99px;
+  padding: 5px 12px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11px;
+  color: #4ADE80;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.sb-gis-dot {
+  width: 5px; height: 5px;
+  background: #4ADE80;
+  border-radius: 50%;
+  animation: blink 2s infinite;
+}
+
+.sb-gis-pill.stale {
+  background: rgba(220,38,38,0.15);
+  border-color: rgba(220,38,38,0.25);
+  color: #F87171;
+}
+
+.sb-gis-pill.stale .sb-gis-dot { background: #F87171; }
+
+/* Nav */
+.sb-nav { flex: 1; overflow-y: auto; padding: 4px 0 12px; }
+.sb-nav::-webkit-scrollbar { width: 0; }
+
+.sb-section {
+  font-size: 9.5px;
+  font-weight: 700;
+  color: rgba(255,255,255,0.2);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  padding: 18px 22px 6px;
+  flex-shrink: 0;
+}
+
+.sb-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 22px;
+  color: var(--sb-text);
+  cursor: pointer;
+  transition: all 0.12s;
+  position: relative;
+  font-size: 13.5px;
+  font-weight: 400;
+  border: none;
+  background: none;
+  width: 100%;
+  text-align: left;
+  font-family: var(--font-mtn);
+  letter-spacing: 0.01em;
+}
+
+.sb-item:hover {
+  background: var(--sb-hover);
+  color: #FFFFFF;
+}
+
+.sb-item.active {
+  background: var(--sb-active);
+  color: #FFFFFF;
+  font-weight: 600;
+}
+
+.sb-item.active::before {
+  content: '';
+  position: absolute;
+  left: 0; top: 4px; bottom: 4px;
+  width: 3px;
+  background: var(--mtn-yellow);
+  border-radius: 0 3px 3px 0;
+}
+
+.sb-icon {
+  width: 16px; height: 16px;
+  flex-shrink: 0;
+  opacity: 0.6;
+  transition: opacity 0.12s;
+}
+
+.sb-item.active .sb-icon,
+.sb-item:hover .sb-icon { opacity: 1; }
+
+.sb-badge {
+  margin-left: auto;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 10px;
+  font-family: var(--font-mono);
+}
+
+.sb-badge.red { background: rgba(220,38,38,0.85); color: white; }
+.sb-badge.yellow { background: rgba(217,119,6,0.85); color: white; }
+
+/* User footer */
+.sb-footer {
+  padding: 14px 22px;
+  border-top: 1px solid rgba(255,255,255,0.06);
+  flex-shrink: 0;
+}
+
+.sb-user {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  padding: 8px;
+  border-radius: var(--r-md);
+  transition: background 0.12s;
+}
+
+.sb-user:hover { background: var(--sb-hover); }
+
+.sb-avatar {
+  width: 34px; height: 34px;
+  border-radius: 50%;
+  background: var(--mtn-yellow);
+  color: var(--mtn-black);
+  font-weight: 700;
+  font-size: 12px;
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+}
+
+.sb-user-info { flex: 1; min-width: 0; }
+.sb-user-name { font-size: 12.5px; color: #FFFFFF; font-weight: 600; }
+.sb-user-role {
+  font-size: 10.5px;
+  color: rgba(255,255,255,0.3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sb-logout-btn {
+  width: 26px; height: 26px;
+  border-radius: var(--r-sm);
+  border: 1px solid rgba(255,255,255,0.1);
+  background: transparent;
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer;
+  color: rgba(255,255,255,0.3);
+  transition: all 0.12s;
+  flex-shrink: 0;
+}
+
+.sb-logout-btn:hover {
+  background: rgba(220,38,38,0.2);
+  border-color: rgba(220,38,38,0.4);
+  color: #F87171;
+}
+
+/* MAIN */
+.main {
+  margin-left: var(--sb-w);
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+/* TOPBAR */
+.topbar {
+  height: var(--hdr-h);
+  background: var(--bg-card);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  padding: 0 28px;
+  gap: 14px;
+  position: sticky;
+  top: 0;
+  z-index: 50;
+}
+
+.tb-breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+}
+
+.tb-bc-root {
+  font-size: 11px;
+  color: var(--text-3);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+}
+
+.tb-bc-sep {
+  color: var(--text-3);
+  font-size: 12px;
+}
+
+.tb-bc-page {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-1);
+  letter-spacing: -0.01em;
+}
+
+.tb-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.tb-freshness {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: #DCFCE7;
+  border: 1px solid rgba(22,163,74,0.25);
+  border-radius: 99px;
+  padding: 4px 12px;
+  font-size: 11.5px;
+  color: var(--covered);
+  font-weight: 700;
+}
+
+.tb-freshness-dot {
+  width: 5px; height: 5px;
+  background: var(--covered);
+  border-radius: 50%;
+  animation: blink 2s infinite;
+}
+
+.tb-freshness.stale {
+  background: var(--not-covered-bg);
+  border-color: rgba(220,38,38,0.25);
+  color: var(--not-covered);
+}
+
+.tb-btn {
+  width: 34px; height: 34px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer;
+  transition: all 0.12s;
+  position: relative;
+  color: var(--text-2);
+}
+
+.tb-btn:hover {
+  background: var(--bg);
+  border-color: var(--border-mid);
+  color: var(--text-1);
+}
+
+.tb-notif-dot {
+  position: absolute;
+  top: 5px; right: 5px;
+  width: 7px; height: 7px;
+  background: var(--not-covered);
+  border-radius: 50%;
+  border: 1.5px solid var(--bg-card);
+}
+
+/* PAGE */
+.page { padding: 28px; display: none; }
+.page.active { display: block; }
+
+/* PAGE HEADER */
+.pg-hdr {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin-bottom: 24px;
+  gap: 16px;
+}
+
+.pg-hdr-left {}
+
+.pg-title {
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--text-1);
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.pg-sub {
+  font-size: 13px;
+  color: var(--text-2);
+  margin-top: 4px;
+  font-weight: 400;
+}
+
+.pg-hdr-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+/* CARDS */
+.card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+
+.card-hdr {
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.card-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text-1);
+  letter-spacing: -0.01em;
+}
+
+.card-body { padding: 20px; }
+
+/* STAT CARDS */
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+  margin-bottom: 22px;
+}
+
+.stat-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  padding: 18px 20px 16px;
+  box-shadow: var(--shadow-sm);
+  position: relative;
+  overflow: hidden;
+  transition: box-shadow 0.15s, transform 0.15s;
+}
+
+.stat-card:hover {
+  box-shadow: var(--shadow-md);
+  transform: translateY(-1px);
+}
+
+.stat-card::after {
+  content: '';
+  position: absolute;
+  bottom: 0; left: 0; right: 0;
+  height: 3px;
+  background: var(--sc-accent, var(--mtn-yellow));
+  border-radius: 0 0 var(--r-lg) var(--r-lg);
+}
+
+.stat-card-icon {
+  width: 36px; height: 36px;
+  border-radius: var(--r-sm);
+  display: flex; align-items: center; justify-content: center;
+  margin-bottom: 14px;
+  background: var(--sc-icon-bg, #FFF8D6);
+}
+
+.stat-label {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--text-3);
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  margin-bottom: 6px;
+}
+
+.stat-val {
+  font-size: 30px;
+  font-weight: 700;
+  color: var(--text-1);
+  line-height: 1;
+  margin-bottom: 5px;
+  letter-spacing: -0.03em;
+}
+
+.stat-delta {
+  font-size: 11.5px;
+  color: var(--text-3);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 500;
+}
+
+.stat-delta.up { color: var(--covered); }
+.stat-delta.down { color: var(--not-covered); }
+
+/* BADGES */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 99px;
+  font-size: 10.5px;
+  font-weight: 700;
+  font-family: var(--font-mono);
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+
+.b-covered    { background: var(--covered-bg); color: var(--covered); }
+.b-near       { background: var(--near-bg); color: var(--near); }
+.b-not        { background: var(--not-covered-bg); color: var(--not-covered); }
+.b-hot        { background: #FEE2E2; color: #B91C1C; }
+.b-warm       { background: var(--near-bg); color: var(--near); }
+.b-pipeline   { background: var(--info-bg); color: var(--info); }
+.b-neutral    { background: #F3F4F6; color: #4B5563; }
+.b-success    { background: var(--covered-bg); color: var(--covered); }
+.b-warn       { background: var(--near-bg); color: var(--near); }
+.b-danger     { background: var(--not-covered-bg); color: var(--not-covered); }
+.b-info       { background: var(--info-bg); color: var(--info); }
+.b-yellow     { background: var(--mtn-yellow-pale); color: #92400E; }
+
+/* BUTTONS */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 16px;
+  border-radius: var(--r-md);
+  font-family: var(--font-mtn);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.12s;
+  border: none;
+  white-space: nowrap;
+  letter-spacing: 0.01em;
+}
+
+.btn-primary { background: var(--mtn-yellow); color: var(--mtn-black); }
+.btn-primary:hover { background: var(--mtn-yellow-deep); box-shadow: 0 3px 12px rgba(255,203,0,0.3); }
+.btn-secondary { background: var(--bg-card); color: var(--text-1); border: 1.5px solid var(--border); }
+.btn-secondary:hover { background: var(--bg); border-color: var(--border-mid); }
+.btn-danger { background: #FEE2E2; color: #991B1B; border: 1px solid #FECACA; }
+.btn-danger:hover { background: #FECACA; }
+.btn-ghost { background: transparent; color: var(--text-2); padding: 6px 10px; }
+.btn-ghost:hover { background: var(--bg); color: var(--text-1); }
+.btn-sm { padding: 5px 10px; font-size: 12px; }
+
+/* TABLES */
+.tbl-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+thead tr { border-bottom: 1.5px solid var(--border); }
+th { padding: 10px 16px; text-align: left; font-size: 10.5px; font-weight: 700; color: var(--text-3); text-transform: uppercase; letter-spacing: 0.09em; white-space: nowrap; background: var(--bg); }
+td { padding: 13px 16px; border-bottom: 1px solid var(--border); color: var(--text-1); vertical-align: middle; }
+tr:last-child td { border-bottom: none; }
+tr:hover td { background: rgba(0,0,0,0.012); cursor: pointer; }
+.mono { font-family: var(--font-mono); font-size: 12px; }
+
+/* UTIL BAR */
+.u-bar-wrap { display: flex; align-items: center; gap: 10px; }
+.u-bar { flex: 1; height: 5px; background: var(--border); border-radius: 3px; overflow: hidden; min-width: 70px; }
+.u-fill { height: 100%; border-radius: 3px; transition: width 0.4s ease; }
+.u-fill.low  { background: var(--covered); }
+.u-fill.mid  { background: var(--near); }
+.u-fill.high { background: #DC2626; }
+.u-fill.full { background: #7F1D1D; }
+.u-pct { font-family: var(--font-mono); font-size: 11.5px; font-weight: 600; min-width: 36px; text-align: right; }
+
+/* INPUTS */
+.input-wrap { position: relative; }
+.input-wrap input { padding-left: 36px; }
+.input-ico { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); width: 15px; height: 15px; color: var(--text-3); pointer-events: none; }
+
+input[type="text"], input[type="number"], input[type="email"], select, textarea {
+  width: 100%;
+  padding: 9px 12px;
+  border: 1.5px solid var(--border);
+  border-radius: var(--r-md);
+  font-family: var(--font-mtn);
+  font-size: 13.5px;
+  color: var(--text-1);
+  background: var(--bg-card);
+  transition: all 0.12s;
+  outline: none;
+}
+
+input:focus, select:focus, textarea:focus {
+  border-color: var(--mtn-yellow-deep);
+  box-shadow: 0 0 0 3px rgba(255,203,0,0.12);
+}
+
+/* GRIDS */
+.g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.g3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
+.g4 { display: grid; grid-template-columns: repeat(4,1fr); gap: 14px; }
+
+/* SPLIT PANEL */
+.split { display: grid; grid-template-columns: 400px 1fr; gap: 20px; min-height: 500px; }
+
+/* ALERTS */
+.alert {
+  display: flex;
+  gap: 11px;
+  padding: 12px 16px;
+  border-radius: var(--r-md);
+  margin-bottom: 14px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.alert-ico { flex-shrink: 0; margin-top: 1px; font-size: 14px; }
+.al-warn  { background: var(--near-bg); border: 1px solid rgba(217,119,6,0.2); color: var(--near); }
+.al-danger{ background: var(--not-covered-bg); border: 1px solid rgba(220,38,38,0.2); color: var(--not-covered); }
+.al-success{ background: var(--covered-bg); border: 1px solid rgba(22,163,74,0.2); color: var(--covered); }
+.al-info  { background: var(--info-bg); border: 1px solid rgba(29,78,216,0.2); color: var(--info); }
+
+/* TABS */
+.tabs { display: flex; gap: 2px; background: var(--bg); border-radius: var(--r-md); padding: 4px; width: fit-content; margin-bottom: 20px; }
+.tab { padding: 6px 16px; border-radius: var(--r-sm); font-size: 13px; font-weight: 600; cursor: pointer; color: var(--text-2); transition: all 0.12s; border: none; background: transparent; font-family: var(--font-mtn); }
+.tab.active { background: var(--bg-card); color: var(--text-1); box-shadow: var(--shadow-xs); }
+.tab:hover:not(.active) { color: var(--text-1); }
+
+/* DETAIL ROWS */
+.det-row { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--border); font-size: 13px; gap: 16px; }
+.det-row:last-child { border-bottom: none; }
+.det-k { color: var(--text-2); font-weight: 600; flex-shrink: 0; }
+.det-v { color: var(--text-1); text-align: right; }
+
+/* RESULT STATES */
+.result-card { border-radius: var(--r-xl); padding: 28px; text-align: center; position: relative; overflow: hidden; margin-bottom: 18px; }
+.rc-covered { background: linear-gradient(135deg, #DCFCE7 0%, #BBF7D0 100%); border: 2px solid rgba(22,163,74,0.3); }
+.rc-near { background: linear-gradient(135deg, #FEF3C7 0%, #FDE68A 100%); border: 2px solid rgba(217,119,6,0.3); }
+.rc-not { background: linear-gradient(135deg, #FEE2E2 0%, #FECACA 100%); border: 2px solid rgba(220,38,38,0.3); }
+.rc-unknown { background: var(--bg); border: 2px solid var(--border); }
+
+.rc-icon { width: 60px; height: 60px; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 14px; font-size: 26px; }
+.rc-icon.cov { background: rgba(22,163,74,0.15); }
+.rc-icon.near { background: rgba(217,119,6,0.15); }
+.rc-icon.not { background: rgba(220,38,38,0.15); }
+
+.rc-status { font-size: 20px; font-weight: 700; margin-bottom: 7px; letter-spacing: -0.01em; }
+.rc-status.cov { color: var(--covered); }
+.rc-status.near { color: var(--near); }
+.rc-status.not { color: var(--not-covered); }
+.rc-sub { font-size: 13px; color: var(--text-2); max-width: 340px; margin: 0 auto; line-height: 1.6; }
+
+/* EMPTY STATE */
+.empty { text-align: center; padding: 52px 24px; }
+.empty-ico { font-size: 38px; margin-bottom: 14px; opacity: 0.35; }
+.empty-title { font-size: 15px; font-weight: 700; color: var(--text-2); margin-bottom: 6px; }
+.empty-sub { font-size: 13px; color: var(--text-3); line-height: 1.6; }
+
+/* PAGINATION */
+.pagination { display: flex; align-items: center; justify-content: space-between; padding: 13px 20px; border-top: 1px solid var(--border); font-size: 12.5px; color: var(--text-2); }
+.pg-btns { display: flex; gap: 3px; }
+.pg-btn { width: 28px; height: 28px; border-radius: var(--r-sm); border: 1px solid var(--border); background: var(--bg-card); cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; color: var(--text-2); transition: all 0.1s; font-family: var(--font-mtn); }
+.pg-btn.active { background: var(--mtn-yellow); border-color: var(--mtn-yellow-deep); color: var(--mtn-black); }
+.pg-btn:hover:not(.active) { background: var(--bg); }
+
+/* FILTER BAR */
+.filter-bar { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
+.filter-bar .input-wrap { flex: 1; min-width: 200px; }
+
+/* ALERT FEED */
+.af-item { display: flex; align-items: flex-start; gap: 12px; padding: 14px 20px; border-bottom: 1px solid var(--border); transition: background 0.1s; cursor: pointer; }
+.af-item:hover { background: var(--bg); }
+.af-item:last-child { border-bottom: none; }
+.af-dot { width: 38px; height: 38px; border-radius: var(--r-sm); display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: 16px; }
+.af-dot.red { background: #FEE2E2; }
+.af-dot.yel { background: var(--near-bg); }
+.af-content { flex: 1; min-width: 0; }
+.af-title { font-weight: 700; font-size: 13px; color: var(--text-1); margin-bottom: 2px; }
+.af-sub { font-size: 11.5px; color: var(--text-2); font-family: var(--font-mono); }
+.af-time { font-size: 11px; color: var(--text-3); flex-shrink: 0; }
+
+/* UPLOAD ZONE */
+.upload-zone { border: 2px dashed var(--border); border-radius: var(--r-lg); padding: 36px; text-align: center; cursor: pointer; transition: all 0.15s; background: var(--bg); }
+.upload-zone:hover { border-color: var(--mtn-yellow-deep); background: var(--mtn-yellow-pale); }
+.upload-ico { font-size: 32px; margin-bottom: 10px; opacity: 0.35; }
+.upload-title { font-weight: 700; font-size: 14px; color: var(--text-2); margin-bottom: 5px; }
+.upload-sub { font-size: 12.5px; color: var(--text-3); }
+
+/* MAP */
+.map-frame { background: linear-gradient(145deg, #152336 0%, #0C1929 60%, #1A2E48 100%); border-radius: var(--r-lg); position: relative; overflow: hidden; width: 100%; }
+.map-grid { position: absolute; inset: 0; background-image: linear-gradient(rgba(255,203,0,0.04) 1px, transparent 1px), linear-gradient(90deg, rgba(255,203,0,0.04) 1px, transparent 1px); background-size: 40px 40px; }
+.map-dot { position: absolute; border-radius: 50%; animation: mpulse 3s ease-in-out infinite; }
+@keyframes mpulse { 0%,100%{transform:scale(1);opacity:.85} 50%{transform:scale(1.12);opacity:.55} }
+.map-ctrl { position: absolute; top: 12px; right: 12px; display: flex; flex-direction: column; gap: 5px; }
+.map-ctrl-btn { width: 30px; height: 30px; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.12); border-radius: var(--r-sm); display: flex; align-items: center; justify-content: center; cursor: pointer; color: rgba(255,255,255,0.75); font-size: 15px; font-weight: 300; transition: all 0.12s; }
+.map-ctrl-btn:hover { background: rgba(255,255,255,0.16); }
+.map-layer-panel { position: absolute; top: 12px; left: 12px; background: rgba(12,25,41,0.88); border: 1px solid rgba(255,255,255,0.1); border-radius: var(--r-md); padding: 12px; backdrop-filter: blur(8px); min-width: 158px; }
+.lp-title { font-size: 9.5px; font-weight: 700; color: rgba(255,255,255,0.35); text-transform: uppercase; letter-spacing: 0.12em; margin-bottom: 10px; }
+.lp-item { display: flex; align-items: center; gap: 8px; margin-bottom: 7px; font-size: 12px; color: rgba(255,255,255,0.7); }
+.lp-toggle { width: 26px; height: 14px; border-radius: 7px; border: none; cursor: pointer; position: relative; transition: all 0.18s; flex-shrink: 0; }
+.lp-toggle.on { background: var(--mtn-yellow); }
+.lp-toggle.off { background: rgba(255,255,255,0.12); }
+.lp-toggle::after { content:''; position:absolute; top:2px; width:10px; height:10px; border-radius:50%; background:white; transition:left .18s; }
+.lp-toggle.on::after { left:14px; }
+.lp-toggle.off::after { left:2px; }
+.map-legend { position: absolute; bottom: 12px; left: 12px; background: rgba(12,25,41,0.88); border: 1px solid rgba(255,255,255,0.1); border-radius: var(--r-md); padding: 10px 12px; }
+.leg-item { display: flex; align-items: center; gap: 7px; font-size: 11px; color: rgba(255,255,255,0.6); margin-bottom: 4px; }
+.leg-item:last-child { margin-bottom: 0; }
+.leg-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+.map-search { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); background: rgba(255,255,255,0.96); border-radius: var(--r-md); padding: 7px 12px; display: flex; align-items: center; gap: 8px; width: 300px; box-shadow: var(--shadow-md); }
+.map-search input { border: none; background: transparent; font-size: 13px; color: var(--text-1); outline: none; flex: 1; padding: 0; font-family: var(--font-mtn); }
+
+/* SCORE RING */
+.score-dim { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; font-size: 12.5px; }
+.sdim-lbl { width: 158px; flex-shrink: 0; color: var(--text-2); }
+.sdim-wt { width: 30px; color: var(--text-3); font-family: var(--font-mono); font-size: 10.5px; text-align: right; flex-shrink: 0; }
+.sdim-bar { flex: 1; height: 5px; background: var(--border); border-radius: 3px; overflow: hidden; }
+.sdim-fill { height: 100%; background: var(--mtn-yellow); border-radius: 3px; }
+.sdim-val { width: 32px; text-align: right; font-family: var(--font-mono); font-size: 12px; font-weight: 700; color: var(--text-1); flex-shrink: 0; }
+
+/* CLUSTER CARDS */
+.cluster-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--r-lg); overflow: hidden; transition: box-shadow 0.15s, transform 0.15s; cursor: pointer; }
+.cluster-card:hover { box-shadow: var(--shadow-md); transform: translateY(-2px); }
+.cc-hdr { padding: 14px 16px; display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.cc-rank { width: 30px; height: 30px; border-radius: 50%; background: var(--mtn-yellow); color: var(--mtn-black); font-weight: 800; font-size: 13px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.cc-body { padding: 0 16px 14px; }
+.cc-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-top: 10px; }
+.cc-stat { background: var(--bg); border-radius: var(--r-sm); padding: 8px; }
+.cc-stat-lbl { font-size: 10px; color: var(--text-3); font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; }
+.cc-stat-val { font-size: 17px; font-weight: 700; color: var(--text-1); margin-top: 2px; }
+
+/* PROGRESS STEPS */
+.prog-steps { display: flex; align-items: center; padding: 0 32px; margin-bottom: 36px; }
+.prog-step { display: flex; align-items: center; flex: 1; position: relative; }
+.prog-circle { width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--border); background: var(--bg-card); display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; color: var(--text-3); font-family: var(--font-mono); flex-shrink: 0; z-index: 1; }
+.prog-step.done .prog-circle { background: var(--covered); border-color: var(--covered); color: white; }
+.prog-step.active .prog-circle { background: var(--mtn-yellow); border-color: var(--mtn-yellow-deep); color: var(--mtn-black); }
+.prog-line { flex: 1; height: 2px; background: var(--border); }
+.prog-step.done .prog-line { background: var(--covered); }
+.prog-lbl { position: absolute; top: 34px; left: 50%; transform: translateX(-50%); font-size: 10.5px; font-weight: 700; white-space: nowrap; color: var(--text-3); letter-spacing: 0.03em; }
+.prog-step.active .prog-lbl { color: var(--text-1); }
+.prog-step.done .prog-lbl { color: var(--covered); }
+
+/* TIMELINE */
+.timeline { list-style: none; padding: 0; }
+.tl-item { display: flex; gap: 14px; padding-bottom: 20px; position: relative; }
+.tl-item::before { content:''; position:absolute; left:14px; top:28px; bottom:0; width:1.5px; background:var(--border); }
+.tl-item:last-child::before { display:none; }
+.tl-dot { width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; flex-shrink: 0; }
+.tl-content { flex: 1; }
+.tl-title { font-weight: 700; font-size: 13px; margin-bottom: 2px; }
+.tl-time { font-size: 10.5px; color: var(--text-3); font-family: var(--font-mono); margin-bottom: 3px; }
+.tl-desc { font-size: 12.5px; color: var(--text-2); line-height: 1.5; }
+
+/* MINI MAP */
+.mini-map { background: linear-gradient(145deg, #152336 0%, #0C1929 100%); border-radius: var(--r-md); height: 150px; position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+.mini-map-grid { position: absolute; inset: 0; background-image: linear-gradient(rgba(255,203,0,0.06) 1px, transparent 1px), linear-gradient(90deg, rgba(255,203,0,0.06) 1px, transparent 1px); background-size: 22px 22px; }
+
+/* AGENT TABLE SPECIFIC */
+.agent-row-avatar { width: 32px; height: 32px; border-radius: 50%; background: var(--mtn-yellow); color: var(--mtn-black); font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.agent-name-wrap { display: flex; align-items: center; gap: 10px; }
+
+/* STATUS DOTS */
+.status-dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; margin-right: 5px; }
+.sd-active { background: var(--covered); }
+.sd-inactive { background: var(--text-3); }
+.sd-pending { background: var(--near); animation: blink 1.5s infinite; }
+
+/* INVITE MODAL */
+.modal-back { display: none; position: fixed; inset: 0; background: rgba(10,10,10,0.55); z-index: 999; align-items: center; justify-content: center; padding: 20px; }
+.modal-back.open { display: flex; }
+.modal { background: var(--bg-card); border-radius: var(--r-2xl); width: 100%; max-width: 500px; max-height: 90vh; overflow-y: auto; box-shadow: var(--shadow-lg); }
+.modal-hdr { padding: 20px 24px 16px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+.modal-title { font-size: 16px; font-weight: 700; color: var(--text-1); letter-spacing: -0.01em; }
+.modal-close { width: 28px; height: 28px; border-radius: var(--r-sm); border: 1px solid var(--border); background: var(--bg); cursor: pointer; display: flex; align-items: center; justify-content: center; color: var(--text-3); font-size: 14px; transition: all 0.12s; }
+.modal-close:hover { background: var(--not-covered-bg); border-color: var(--not-covered); color: var(--not-covered); }
+.modal-body { padding: 24px; }
+.modal-footer { padding: 16px 24px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 10px; }
+
+/* SEG CONTROL */
+.seg { display: flex; gap: 0; border: 1.5px solid var(--border); border-radius: var(--r-md); overflow: hidden; }
+.seg-btn { flex: 1; padding: 7px 12px; font-size: 12.5px; font-weight: 700; color: var(--text-2); background: var(--bg-card); border: none; border-right: 1px solid var(--border); cursor: pointer; font-family: var(--font-mtn); transition: all 0.12s; }
+.seg-btn:last-child { border-right: none; }
+.seg-btn.active { background: var(--mtn-navy); color: white; }
+.seg-btn:hover:not(.active) { background: var(--bg); }
+
+/* FORM GROUP */
+.fg { margin-bottom: 16px; }
+.fg label { display: block; font-size: 11.5px; font-weight: 700; color: var(--text-2); letter-spacing: 0.05em; text-transform: uppercase; margin-bottom: 7px; }
+
+/* SPIN */
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* SCROLLBAR */
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: var(--border-mid); }
+</style>
+</head>
+<body>
+
+<!-- ══════════════════════════════════════════
+     AUTH SHELL — LOGIN
+═══════════════════════════════════════════ -->
+<div class="auth-shell visible" id="auth-login">
+  <div class="auth-bg">
+    <div class="auth-bg-hex" style="width:600px;height:600px;top:-200px;left:-200px;border-color:rgba(255,203,0,0.06);"></div>
+    <div class="auth-bg-hex" style="width:400px;height:400px;bottom:-100px;left:200px;border-color:rgba(255,203,0,0.04);"></div>
+    <div class="auth-bg-glow" style="width:500px;height:500px;top:-100px;left:-100px;"></div>
+    <div class="auth-bg-glow" style="width:300px;height:300px;bottom:100px;left:300px;opacity:0.5;"></div>
+  </div>
+  <div class="auth-split">
+    <!-- Brand Panel -->
+    <div class="auth-brand">
+      <div class="auth-brand-logo">
+        <div class="auth-logo-mark">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2.5" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><path d="M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></svg>
+        </div>
+        <div class="auth-logo-text">
+          <span class="auth-logo-name">MTN FibreNet</span>
+          <span class="auth-logo-sub">Geolocator Engine</span>
+        </div>
+      </div>
+
+      <div class="auth-brand-center">
+        <div class="auth-brand-tag">
+          <div class="auth-brand-tag-dot"></div>
+          Network Intelligence Platform
+        </div>
+        <div class="auth-headline">
+          Real-time fibre<br>coverage for<br><span>every agent.</span>
+        </div>
+        <div class="auth-desc">
+          Purpose-built for designated MTN FibreNet network agents. Instant coverage eligibility, FAT intelligence, and demand analytics — all in one place.
+        </div>
+        <div class="auth-stats">
+          <div class="auth-stat">
+            <div class="auth-stat-val">76K+</div>
+            <div class="auth-stat-lbl">FAT Sites</div>
+          </div>
+          <div class="auth-stat">
+            <div class="auth-stat-val">&lt;3s</div>
+            <div class="auth-stat-lbl">Response</div>
+          </div>
+          <div class="auth-stat">
+            <div class="auth-stat-val">99.5%</div>
+            <div class="auth-stat-lbl">Uptime SLA</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="auth-brand-footer">
+        © 2026 MTN Nigeria Communications PLC · FibreNet Business Unit · Confidential
+      </div>
+    </div>
+
+    <!-- Form Panel -->
+    <div class="auth-form-panel">
+      <div class="auth-form-box">
+        <div class="auth-form-title">Agent Sign In</div>
+        <div class="auth-form-sub">Access is restricted to <strong>designated network agents</strong> only. Contact your admin if you need an account.</div>
+
+        <div class="f-group">
+          <label class="f-label">MTN Staff Email</label>
+          <div class="f-input-wrap">
+            <svg class="f-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+            <input type="email" class="f-input has-icon" placeholder="yourname@mtn.com" id="login-email">
+          </div>
+        </div>
+
+        <div class="f-group">
+          <label class="f-label">Password</label>
+          <div class="f-input-wrap">
+            <svg class="f-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            <input type="password" class="f-input has-icon" placeholder="Enter your password" id="login-pw" style="padding-right:40px;">
+            <svg class="f-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+          </div>
+        </div>
+
+        <div class="auth-forgot"><a onclick="showAuth('forgot')">Forgot password?</a></div>
+
+        <div class="f-error visible" id="login-err" style="display:none;margin-bottom:14px;text-align:center;">
+          Invalid credentials. Contact your administrator if locked out.
+        </div>
+
+        <button class="btn-mtn" onclick="doLogin()">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
+          Sign In to Dashboard
+        </button>
+
+        <div class="auth-divider"><span>OR</span></div>
+
+        <button class="btn-outline">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+          Sign in with MTN SSO
+        </button>
+
+        <div class="auth-link" style="margin-top:28px;">
+          Don't have an account? <a>Contact your FibreNet admin →</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ AUTH: FORGOT PASSWORD ══ -->
+<div class="auth-shell" id="auth-forgot">
+  <div class="auth-bg">
+    <div class="auth-bg-hex" style="width:600px;height:600px;top:-200px;left:-200px;border-color:rgba(255,203,0,0.06);"></div>
+    <div class="auth-bg-glow" style="width:500px;height:500px;top:-100px;left:-100px;"></div>
+  </div>
+  <div class="auth-split">
+    <div class="auth-brand">
+      <div class="auth-brand-logo">
+        <div class="auth-logo-mark">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2.5" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+        </div>
+        <div class="auth-logo-text">
+          <span class="auth-logo-name">MTN FibreNet</span>
+          <span class="auth-logo-sub">Geolocator Engine</span>
+        </div>
+      </div>
+      <div class="auth-brand-center">
+        <div class="auth-headline" style="font-size:36px;">Reset your<br><span>access.</span></div>
+        <div class="auth-desc">We'll send a secure reset link to your MTN email. Links expire after 30 minutes and can only be used once.</div>
+      </div>
+      <div class="auth-brand-footer">© 2026 MTN Nigeria · Confidential</div>
+    </div>
+    <div class="auth-form-panel">
+      <div class="auth-form-box">
+        <div class="auth-form-title">Forgot Password</div>
+        <div class="auth-form-sub">Enter your MTN staff email address. If it's linked to an active agent account, you'll receive a reset link.</div>
+
+        <div class="f-group">
+          <label class="f-label">MTN Staff Email</label>
+          <div class="f-input-wrap">
+            <svg class="f-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+            <input type="email" class="f-input has-icon" placeholder="yourname@mtn.com">
+          </div>
+          <div class="f-hint">For security, we won't confirm whether this email is registered.</div>
+        </div>
+
+        <button class="btn-mtn" style="margin-bottom:14px;" onclick="showAuth('reset-sent')">
+          Send Reset Link
+        </button>
+        <button class="btn-outline" onclick="showAuth('login')">
+          ← Back to Sign In
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ AUTH: RESET LINK SENT ══ -->
+<div class="auth-shell" id="auth-reset-sent">
+  <div class="auth-bg">
+    <div class="auth-bg-glow" style="width:500px;height:500px;top:-100px;left:-100px;"></div>
+  </div>
+  <div class="auth-split">
+    <div class="auth-brand">
+      <div class="auth-brand-logo">
+        <div class="auth-logo-mark"><svg viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2.5"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></div>
+        <div class="auth-logo-text"><span class="auth-logo-name">MTN FibreNet</span><span class="auth-logo-sub">Geolocator Engine</span></div>
+      </div>
+      <div class="auth-brand-center">
+        <div class="auth-headline" style="font-size:36px;">Check your<br><span>inbox.</span></div>
+        <div class="auth-desc">A secure reset link has been dispatched to your MTN email address. Expires in 30 minutes.</div>
+      </div>
+      <div class="auth-brand-footer">© 2026 MTN Nigeria · Confidential</div>
+    </div>
+    <div class="auth-form-panel">
+      <div class="auth-form-box" style="text-align:center;">
+        <div style="width:72px;height:72px;background:var(--covered-bg);border-radius:50%;display:flex;align-items:center;justify-content:center;margin:0 auto 20px;font-size:30px;">📧</div>
+        <div class="auth-form-title" style="text-align:center;">Reset link sent</div>
+        <div class="auth-form-sub" style="text-align:center;margin-bottom:28px;">Check your MTN email inbox and click the link to set a new password. If you don't see it, check your spam folder.</div>
+        <button class="btn-outline" onclick="showAuth('login')">← Return to Sign In</button>
+        <div style="margin-top:16px;font-size:12.5px;color:var(--text-3);">Didn't receive it? <a style="color:var(--mtn-navy-light);font-weight:700;cursor:pointer;" onclick="showAuth('forgot')">Resend →</a></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ AUTH: ACCEPT INVITE (new agent) ══ -->
+<div class="auth-shell" id="auth-invite">
+  <div class="auth-bg">
+    <div class="auth-bg-hex" style="width:600px;height:600px;top:-200px;left:-200px;border-color:rgba(255,203,0,0.06);"></div>
+    <div class="auth-bg-glow" style="width:500px;height:500px;top:-100px;left:-100px;"></div>
+  </div>
+  <div class="auth-split">
+    <div class="auth-brand">
+      <div class="auth-brand-logo">
+        <div class="auth-logo-mark"><svg viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2.5"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></div>
+        <div class="auth-logo-text"><span class="auth-logo-name">MTN FibreNet</span><span class="auth-logo-sub">Geolocator Engine</span></div>
+      </div>
+      <div class="auth-brand-center">
+        <div class="auth-brand-tag"><div class="auth-brand-tag-dot"></div>Agent Activation</div>
+        <div class="auth-headline" style="font-size:36px;">You've been<br>added as an<br><span>agent.</span></div>
+        <div class="auth-desc">Your admin has granted you access to the MTN FibreNet Geolocator Engine. Set your password to activate your account.</div>
+      </div>
+      <div class="auth-brand-footer">© 2026 MTN Nigeria · Confidential</div>
+    </div>
+    <div class="auth-form-panel">
+      <div class="auth-form-box">
+        <!-- Invite Chip -->
+        <div class="invite-chip">
+          <div class="invite-avatar">EO</div>
+          <div class="invite-info">
+            <div class="invite-name">Emeka Okonkwo</div>
+            <div class="invite-email">e.okonkwo@mtn.com</div>
+            <div class="invite-role">Role: Field Agent · Region: Lagos</div>
+          </div>
+        </div>
+
+        <div class="auth-form-title">Activate Your Account</div>
+        <div class="auth-form-sub" style="margin-bottom:24px;">This invite link expires in <strong>24 hours</strong>. Set a strong password to complete activation.</div>
+
+        <div class="f-group">
+          <label class="f-label">New Password</label>
+          <div class="f-input-wrap">
+            <svg class="f-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            <input type="password" class="f-input has-icon" placeholder="Min. 8 characters" id="invite-pw" oninput="checkPwStrength(this.value)">
+          </div>
+          <div class="pw-strength visible" id="pw-strength">
+            <div class="pw-bars">
+              <div class="pw-bar" id="pwb1"></div>
+              <div class="pw-bar" id="pwb2"></div>
+              <div class="pw-bar" id="pwb3"></div>
+              <div class="pw-bar" id="pwb4"></div>
+            </div>
+            <div class="pw-label" id="pw-lbl">Enter a password</div>
+          </div>
+        </div>
+
+        <div class="f-group">
+          <label class="f-label">Confirm Password</label>
+          <div class="f-input-wrap">
+            <svg class="f-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            <input type="password" class="f-input has-icon" placeholder="Repeat password">
+          </div>
+        </div>
+
+        <div class="alert al-info" style="font-size:12px;margin-bottom:18px;">
+          <div class="alert-ico">ℹ</div>
+          Minimum 8 characters · At least one uppercase, one number, one special character.
+        </div>
+
+        <button class="btn-mtn" onclick="doLogin()">
+          Activate Account & Sign In →
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════
+     APP SHELL
+═══════════════════════════════════════════ -->
+<div class="app-shell" id="app">
+
+  <!-- SIDEBAR -->
+  <nav class="sidebar">
+    <div class="sb-logo">
+      <div class="sb-logo-mark">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2.5" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><path d="M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1"/></svg>
+      </div>
+      <div class="sb-logo-text">
+        <span class="sb-logo-name">FibreNet GEO</span>
+        <span class="sb-logo-sub">Geolocator Engine</span>
+      </div>
+    </div>
+
+    <div class="sb-gis-pill">
+      <div class="sb-gis-dot"></div>
+      GIS Live · 02:14 WAT
+    </div>
+
+    <div class="sb-nav">
+      <div class="sb-section">Overview</div>
+      <button class="sb-item active" onclick="nav('dashboard',this)">
+        <svg class="sb-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+        Dashboard
+      </button>
+
+      <div class="sb-section">Coverage</div>
+      <button class="sb-item" onclick="nav('check',this)">
+        <svg class="sb-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+        Coverage Check
+      </button>
+      <button class="sb-item" onclick="nav('map',this)">
+        <svg class="sb-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg>
+        Coverage Map
+      </button>
+      <button class="sb-item" onclick="nav('bulk',this)">
+        <svg class="sb-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+        Bulk Checker
+      </button>
+
+      <div class="sb-section">FAT Management</div>
+      <button class="sb-item" onclick="nav('registry',this)">
+        <svg class="sb-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+        FAT Registry
+      </button>
+      <button class="sb-item" onclick="nav('utilization',this)">
+        <svg class="sb-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+        Port Utilization
+        <span class="sb-badge yellow">14</span>
+      </button>
+      <button class="sb-item" onclick="nav('add-site',this)">
+        <svg class="sb-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+        Add New Site
+      </button>
+
+      <div class="sb-section">Intelligence</div>
+      <button class="sb-item" onclick="nav('leads',this)">
+        <svg class="sb-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+        Lead Scoring
+      </button>
+      <button class="sb-item" onclick="nav('expansion',this)">
+        <svg class="sb-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>
+        Expansion Engine
+      </button>
+      <button class="sb-item" onclick="nav('heatmap',this)">
+        <svg class="sb-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>
+        Demand Heatmap
+      </button>
+
+      <div class="sb-section">Agents & Access</div>
+      <button class="sb-item" onclick="nav('agents',this)">
+        <svg class="sb-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        Agent Management
+      </button>
+      <button class="sb-item" onclick="nav('api-keys',this)">
+        <svg class="sb-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>
+        API Keys
+      </button>
+
+      <div class="sb-section">Alerts & System</div>
+      <button class="sb-item" onclick="nav('alerts',this)">
+        <svg class="sb-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+        Alerts Feed
+        <span class="sb-badge red">3</span>
+      </button>
+      <button class="sb-item" onclick="nav('audit',this)">
+        <svg class="sb-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        Audit Log
+      </button>
+      <button class="sb-item" onclick="nav('gis',this)">
+        <svg class="sb-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-3.63"/></svg>
+        GIS Sync
+      </button>
+    </div>
+
+    <div class="sb-footer">
+      <div class="sb-user" onclick="nav('profile',document.querySelector('.sb-item.active'))">
+        <div class="sb-avatar">SO</div>
+        <div class="sb-user-info">
+          <div class="sb-user-name">Seyi Oladipo</div>
+          <div class="sb-user-role">IT Engineer · Admin</div>
+        </div>
+        <button class="sb-logout-btn" onclick="event.stopPropagation();showAuth('login')" title="Sign out">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <!-- MAIN -->
+  <div class="main">
+    <!-- TOPBAR -->
+    <header class="topbar">
+      <div class="tb-breadcrumb">
+        <span class="tb-bc-root">FibreNet GEO</span>
+        <span class="tb-bc-sep">›</span>
+        <span class="tb-bc-page" id="page-title">Dashboard</span>
+      </div>
+      <div class="tb-right">
+        <div class="tb-freshness">
+          <div class="tb-freshness-dot"></div>
+          GIS Live · 76,412 sites
+        </div>
+        <div class="tb-btn" title="Notifications">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+          <div class="tb-notif-dot"></div>
+        </div>
+        <div class="tb-btn" title="Export">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        </div>
+      </div>
+    </header>
+
+    <!-- ─── DASHBOARD ─── -->
+    <div class="page active" id="pg-dashboard">
+      <div class="pg-hdr">
+        <div class="pg-hdr-left">
+          <div class="pg-title">Platform Overview</div>
+          <div class="pg-sub">March 2026 · Lagos, Abuja, Port Harcourt, Ibadan</div>
+        </div>
+        <div class="pg-hdr-right">
+          <div class="tabs" style="margin-bottom:0;">
+            <button class="tab active">Today</button>
+            <button class="tab">7 Days</button>
+            <button class="tab">30 Days</button>
+          </div>
+          <button class="btn btn-secondary btn-sm">Export Report</button>
+        </div>
+      </div>
+
+      <div class="stat-grid">
+        <div class="stat-card" style="--sc-accent:#FFCB00;--sc-icon-bg:#FFF8D6;">
+          <div class="stat-card-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#92400E" stroke-width="2.5"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg></div>
+          <div class="stat-label">Total Queries Today</div>
+          <div class="stat-val">4,821</div>
+          <div class="stat-delta up">↑ 12% vs yesterday</div>
+        </div>
+        <div class="stat-card" style="--sc-accent:#16A34A;--sc-icon-bg:#DCFCE7;">
+          <div class="stat-card-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#15803D" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg></div>
+          <div class="stat-label">Coverage Hit Rate</div>
+          <div class="stat-val">62%</div>
+          <div class="stat-delta up">↑ 3.1% this week</div>
+        </div>
+        <div class="stat-card" style="--sc-accent:#D97706;--sc-icon-bg:#FEF3C7;">
+          <div class="stat-card-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#B45309" stroke-width="2.5"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/></svg></div>
+          <div class="stat-label">Port Full Alerts</div>
+          <div class="stat-val">3</div>
+          <div class="stat-delta down">↑ 2 since yesterday</div>
+        </div>
+        <div class="stat-card" style="--sc-accent:#DC2626;--sc-icon-bg:#FEE2E2;">
+          <div class="stat-card-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#991B1B" stroke-width="2.5"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg></div>
+          <div class="stat-label">FATs at 70%+ Util.</div>
+          <div class="stat-val">14</div>
+          <div class="stat-delta">Cron alert sent 08:00</div>
+        </div>
+      </div>
+
+      <div class="g2">
+        <div class="card">
+          <div class="card-hdr"><span class="card-title">Query Results Breakdown</span><span class="badge b-neutral">Today</span></div>
+          <div class="card-body">
+            <div style="display:flex;flex-direction:column;gap:14px;">
+              <div>
+                <div style="display:flex;justify-content:space-between;margin-bottom:6px;font-size:12.5px;"><span style="display:flex;align-items:center;gap:6px;font-weight:700;"><span style="width:9px;height:9px;border-radius:50%;background:var(--covered);display:inline-block;"></span>Covered</span><span class="mono" style="color:var(--text-2);">2,989 · 62%</span></div>
+                <div class="u-bar"><div class="u-fill low" style="width:62%;"></div></div>
+              </div>
+              <div>
+                <div style="display:flex;justify-content:space-between;margin-bottom:6px;font-size:12.5px;"><span style="display:flex;align-items:center;gap:6px;font-weight:700;"><span style="width:9px;height:9px;border-radius:50%;background:var(--near);display:inline-block;"></span>Near Coverage</span><span class="mono" style="color:var(--text-2);">1,109 · 23%</span></div>
+                <div class="u-bar"><div class="u-fill mid" style="width:23%;"></div></div>
+              </div>
+              <div>
+                <div style="display:flex;justify-content:space-between;margin-bottom:6px;font-size:12.5px;"><span style="display:flex;align-items:center;gap:6px;font-weight:700;"><span style="width:9px;height:9px;border-radius:50%;background:var(--not-covered);display:inline-block;"></span>Not Covered</span><span class="mono" style="color:var(--text-2);">723 · 15%</span></div>
+                <div class="u-bar"><div class="u-fill high" style="width:15%;"></div></div>
+              </div>
+            </div>
+            <div style="margin-top:20px;padding-top:16px;border-top:1px solid var(--border);display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;text-align:center;">
+              <div><div style="font-size:22px;font-weight:700;letter-spacing:-0.02em;">47</div><div style="font-size:10px;color:var(--text-3);font-weight:700;text-transform:uppercase;letter-spacing:.07em;margin-top:2px;">Port Alerts</div></div>
+              <div><div style="font-size:22px;font-weight:700;letter-spacing:-0.02em;">98ms</div><div style="font-size:10px;color:var(--text-3);font-weight:700;text-transform:uppercase;letter-spacing:.07em;margin-top:2px;">Avg Response</div></div>
+              <div><div style="font-size:22px;font-weight:700;letter-spacing:-0.02em;">99.7%</div><div style="font-size:10px;color:var(--text-3);font-weight:700;text-transform:uppercase;letter-spacing:.07em;margin-top:2px;">Uptime MTD</div></div>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-hdr"><span class="card-title">Active Alerts</span><button class="btn btn-ghost btn-sm" onclick="nav('alerts',null)">View all →</button></div>
+          <div>
+            <div class="af-item"><div class="af-dot red">🔴</div><div class="af-content"><div class="af-title">Port exhausted — FAT fully utilized</div><div class="af-sub">LOS-LAG-C-0218 · Lekki Phase 1 · 16/16</div></div><div class="af-time">09:43</div></div>
+            <div class="af-item"><div class="af-dot red">🔴</div><div class="af-content"><div class="af-title">Port exhausted — FAT fully utilized</div><div class="af-sub">ABJ-FCT-C-0047 · Maitama · 32/32</div></div><div class="af-time">07:12</div></div>
+            <div class="af-item"><div class="af-dot yel">⚠️</div><div class="af-content"><div class="af-title">Approaching capacity — 87.5%</div><div class="af-sub">LOS-LAG-C-0091 · Victoria Island</div></div><div class="af-time">08:00</div></div>
+            <div style="padding:12px 20px;border-top:1px solid var(--border);"><div class="alert al-info" style="margin-bottom:0;font-size:12px;"><div class="alert-ico">ℹ</div>Cron dispatched to <strong>fbbnetwork@mtn.com</strong> at 08:00 · 14 FATs reported.</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ─── COVERAGE CHECK ─── -->
+    <div class="page" id="pg-check">
+      <div class="pg-hdr">
+        <div class="pg-hdr-left"><div class="pg-title">Coverage Check</div><div class="pg-sub">Real-time pre-payment eligibility gate · ST_Within → ST_DWithin 50m → Port check</div></div>
+        <div class="pg-hdr-right"><button class="btn btn-primary btn-sm" onclick="runCheck()">Run Check</button></div>
+      </div>
+      <div class="split">
+        <div>
+          <div class="card" style="margin-bottom:14px;">
+            <div class="card-hdr"><span class="card-title">Input Method</span>
+              <div class="tabs" style="margin-bottom:0;">
+                <button class="tab active" onclick="switchMode(this,'coords')">GPS</button>
+                <button class="tab" onclick="switchMode(this,'address')">Address</button>
+                <button class="tab" onclick="switchMode(this,'plus')">Plus Code</button>
+              </div>
+            </div>
+            <div class="card-body">
+              <div id="m-coords">
+                <div class="g2" style="gap:12px;">
+                  <div class="fg" style="margin-bottom:0;"><label>Latitude</label><input type="number" value="6.4281" step="0.0001"></div>
+                  <div class="fg" style="margin-bottom:0;"><label>Longitude</label><input type="number" value="3.4219" step="0.0001"></div>
+                </div>
+                <div style="margin-top:10px;"><button class="btn btn-secondary btn-sm">📍 Use My Location</button></div>
+              </div>
+              <div id="m-address" style="display:none;">
+                <div class="fg"><label>Street Address</label><div class="input-wrap"><svg class="input-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg><input type="text" style="padding-left:36px;" placeholder="14 Admiralty Way, Lekki, Lagos"></div></div>
+                <div class="alert al-info" style="font-size:12px;margin-bottom:0;"><div class="alert-ico">ℹ</div>Geocoded via Google Maps → PostGIS ST_Within check.</div>
+              </div>
+              <div id="m-plus" style="display:none;">
+                <div class="fg"><label>Plus Code</label><input type="text" placeholder="e.g. 6GHX+R2 Lagos, Nigeria"></div>
+                <div class="alert al-info" style="font-size:12px;margin-bottom:0;"><div class="alert-ico">ℹ</div>Supported for areas without formal addressing.</div>
+              </div>
+            </div>
+          </div>
+          <div class="card" style="margin-bottom:14px;">
+            <div class="card-hdr"><span class="card-title">Options</span></div>
+            <div class="card-body">
+              <div class="fg"><label>Channel</label><select><option>SALES_APP</option><option>TELESALES</option><option>SALESFORCE</option><option>MARKETING</option><option>API</option></select></div>
+              <div class="g2" style="gap:12px;"><div class="fg" style="margin-bottom:0;"><label>Min Proximity (m)</label><input type="number" value="50"></div><div class="fg" style="margin-bottom:0;"><label>Max Proximity (m)</label><input type="number" value="100"></div></div>
+            </div>
+          </div>
+          <button class="btn btn-primary" style="width:100%;justify-content:center;padding:13px;font-size:14px;" onclick="runCheck()">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+            Run Coverage Check
+          </button>
+        </div>
+
+        <div id="result-area">
+          <div id="r-idle" class="card" style="height:100%;"><div class="empty"><div class="empty-ico">📡</div><div class="empty-title">No query yet</div><div class="empty-sub">Enter coordinates or an address and click Run to see eligibility, FAT details, and lead score.</div></div></div>
+          <div id="r-loading" style="display:none;" class="card" style="height:100%;"><div class="empty"><div style="width:44px;height:44px;border:3px solid var(--border);border-top-color:var(--mtn-yellow);border-radius:50%;animation:spin .7s linear infinite;margin:0 auto 14px;"></div><div class="empty-title">Checking coverage...</div><div class="empty-sub">ST_Within → ST_DWithin → Port check</div></div></div>
+
+          <div id="r-covered" style="display:none;">
+            <div class="result-card rc-covered"><div class="rc-icon cov">✅</div><div class="rc-status cov">COVERED — Port Available</div><div class="rc-sub">Within active coverage zone with available FAT capacity. Payment can proceed.</div><div style="margin-top:16px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap;"><span class="badge b-covered">isFibreCoverage: true</span><span class="badge b-success">portAvailable: true</span><span class="badge b-neutral">alertFired: false</span></div></div>
+            <div class="card"><div class="card-hdr"><span class="card-title">Nearest FAT</span></div><div class="card-body"><div class="det-row"><span class="det-k">Serial</span><span class="det-v mono">LOS-LAG-C-0042</span></div><div class="det-row"><span class="det-k">Distance</span><span class="det-v"><span class="badge b-covered">34m away</span></span></div><div class="det-row"><span class="det-k">Port Utilization</span><span class="det-v"><div class="u-bar-wrap" style="width:160px;"><div class="u-bar"><div class="u-fill low" style="width:68%;"></div></div><span class="u-pct" style="color:var(--covered);">68%</span></div></span></div><div class="det-row"><span class="det-k">Ports Used</span><span class="det-v mono">11 / 16</span></div><div class="det-row"><span class="det-k">Lead Score</span><span class="det-v"><span class="badge b-hot">84 · HOT LEAD</span></span></div></div></div>
+          </div>
+
+          <div id="r-portfull" style="display:none;">
+            <div class="result-card rc-near"><div class="rc-icon near">⚠️</div><div class="rc-status near">COVERED — Port Exhausted</div><div class="rc-sub">Location is covered but FAT is at 100% capacity. Payment can still proceed — network team alerted for extension.</div><div style="margin-top:16px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap;"><span class="badge b-covered">isFibreCoverage: true</span><span class="badge b-danger">portAvailable: false</span><span class="badge b-warn">alertFired: true</span></div></div>
+            <div class="alert al-warn"><div class="alert-ico">📧</div><div>Alert dispatched to <strong>fbbnetwork@mtn.com</strong> — FAT <span class="mono">LOS-LAG-C-0218</span> is at 16/16 ports.</div></div>
+          </div>
+
+          <div id="r-near" style="display:none;">
+            <div class="result-card rc-near"><div class="rc-icon near">📡</div><div class="rc-status near">NEAR COVERAGE</div><div class="rc-sub">Not in a coverage zone, but a FAT is within 50m. Payment should not proceed yet.</div><div style="margin-top:16px;display:flex;gap:8px;justify-content:center;"><span class="badge b-near">isFibreCoverage: false</span><span class="badge b-warn">within50m: true</span></div></div>
+          </div>
+
+          <div id="r-notcovered" style="display:none;">
+            <div class="result-card rc-not"><div class="rc-icon not">✖</div><div class="rc-status not">NOT COVERED</div><div class="rc-sub">No coverage zone and no FAT within 50m. Payment blocked. Query logged for expansion analysis.</div><div style="margin-top:16px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap;"><span class="badge b-not">isFibreCoverage: false</span><span class="badge b-neutral">logged for expansion</span></div></div>
+          </div>
+
+          <div id="r-stale" style="display:none;">
+            <div class="result-card rc-unknown"><div class="rc-icon" style="background:rgba(0,0,0,0.06);">⚡</div><div class="rc-status" style="color:var(--text-2);">DATA UNAVAILABLE</div><div class="rc-sub">GIS data is stale. isFibreCoverage is null. Do not proceed to payment — verify manually.</div><div style="margin-top:16px;"><span class="badge b-neutral">data_freshness: STALE</span></div></div>
+            <div class="alert al-warn"><div class="alert-ico">⚠</div>GIS sync has not completed in 6+ hours. Results cannot be trusted.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ─── AGENT MANAGEMENT ─── -->
+    <div class="page" id="pg-agents">
+      <div class="pg-hdr">
+        <div class="pg-hdr-left"><div class="pg-title">Agent Management</div><div class="pg-sub">Designated network agents only · Admin creates all accounts — no self-signup</div></div>
+        <div class="pg-hdr-right">
+          <button class="btn btn-secondary btn-sm">Export</button>
+          <button class="btn btn-primary btn-sm" onclick="openModal('modal-invite')">+ Invite Agent</button>
+        </div>
+      </div>
+
+      <!-- Stats -->
+      <div class="g4" style="margin-bottom:22px;">
+        <div class="stat-card" style="--sc-accent:var(--mtn-yellow);--sc-icon-bg:#FFF8D6;">
+          <div class="stat-label">Total Agents</div>
+          <div class="stat-val">48</div>
+          <div class="stat-delta">Across 4 regions</div>
+        </div>
+        <div class="stat-card" style="--sc-accent:var(--covered);--sc-icon-bg:var(--covered-bg);">
+          <div class="stat-label">Active</div>
+          <div class="stat-val">41</div>
+          <div class="stat-delta up">85% active rate</div>
+        </div>
+        <div class="stat-card" style="--sc-accent:var(--near);--sc-icon-bg:var(--near-bg);">
+          <div class="stat-label">Pending Invite</div>
+          <div class="stat-val">5</div>
+          <div class="stat-delta">Awaiting activation</div>
+        </div>
+        <div class="stat-card" style="--sc-accent:var(--text-3);--sc-icon-bg:#F3F4F6;">
+          <div class="stat-label">Inactive</div>
+          <div class="stat-val">2</div>
+          <div class="stat-delta">Deactivated by admin</div>
+        </div>
+      </div>
+
+      <div class="filter-bar">
+        <div class="input-wrap" style="flex:1;max-width:280px;position:relative;">
+          <svg class="input-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+          <input type="text" style="padding-left:36px;" placeholder="Search agent name, email, ID...">
+        </div>
+        <select style="width:130px;"><option>All Regions</option><option>Lagos</option><option>Abuja</option><option>Port Harcourt</option><option>Ibadan</option></select>
+        <select style="width:130px;"><option>All Roles</option><option>AGENT</option><option>ANALYST</option><option>ADMIN</option></select>
+        <div class="seg">
+          <button class="seg-btn active">All</button>
+          <button class="seg-btn">Active</button>
+          <button class="seg-btn">Pending</button>
+          <button class="seg-btn">Inactive</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="tbl-wrap">
+          <table>
+            <thead>
+              <tr><th>Agent</th><th>Staff ID</th><th>Role</th><th>Region</th><th>Status</th><th>Last Login</th><th>Queries Today</th><th></th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><div class="agent-name-wrap"><div class="agent-row-avatar">EO</div><div><div style="font-weight:700;">Emeka Okonkwo</div><div style="font-size:11.5px;color:var(--text-3);font-family:var(--font-mono);">e.okonkwo@mtn.com</div></div></div></td>
+                <td class="mono">MTN-F-04421</td>
+                <td><span class="badge b-neutral">AGENT</span></td>
+                <td>Lagos</td>
+                <td><span><span class="status-dot sd-active"></span>Active</span></td>
+                <td style="color:var(--text-2);">Today 09:41</td>
+                <td class="mono" style="font-weight:700;">142</td>
+                <td><div style="display:flex;gap:5px;"><button class="btn btn-ghost btn-sm">Edit</button><button class="btn btn-danger btn-sm">Deactivate</button></div></td>
+              </tr>
+              <tr>
+                <td><div class="agent-name-wrap"><div class="agent-row-avatar" style="background:#DBEAFE;color:#1D4ED8;">CR</div><div><div style="font-weight:700;">Chisom Razaq</div><div style="font-size:11.5px;color:var(--text-3);font-family:var(--font-mono);">c.razaq@mtn.com</div></div></div></td>
+                <td class="mono">MTN-F-04419</td>
+                <td><span class="badge b-info">ANALYST</span></td>
+                <td>Abuja</td>
+                <td><span><span class="status-dot sd-active"></span>Active</span></td>
+                <td style="color:var(--text-2);">Today 08:22</td>
+                <td class="mono" style="font-weight:700;">87</td>
+                <td><div style="display:flex;gap:5px;"><button class="btn btn-ghost btn-sm">Edit</button><button class="btn btn-danger btn-sm">Deactivate</button></div></td>
+              </tr>
+              <tr>
+                <td><div class="agent-name-wrap"><div class="agent-row-avatar" style="background:#FEE2E2;color:#991B1B;">TO</div><div><div style="font-weight:700;">Temi Ogunlade</div><div style="font-size:11.5px;color:var(--text-3);font-family:var(--font-mono);">t.ogunlade@mtn.com</div></div></div></td>
+                <td class="mono">MTN-F-04388</td>
+                <td><span class="badge b-danger">ADMIN</span></td>
+                <td>Lagos</td>
+                <td><span><span class="status-dot sd-active"></span>Active</span></td>
+                <td style="color:var(--text-2);">Today 07:55</td>
+                <td class="mono" style="font-weight:700;">34</td>
+                <td><div style="display:flex;gap:5px;"><button class="btn btn-ghost btn-sm">Edit</button><button class="btn btn-danger btn-sm" disabled style="opacity:.4;">Deactivate</button></div></td>
+              </tr>
+              <tr>
+                <td><div class="agent-name-wrap"><div class="agent-row-avatar" style="background:#FEF3C7;color:#92400E;">BU</div><div><div style="font-weight:700;">Bola Usman</div><div style="font-size:11.5px;color:var(--text-3);font-family:var(--font-mono);">b.usman@mtn.com</div></div></div></td>
+                <td class="mono">MTN-F-04451</td>
+                <td><span class="badge b-neutral">AGENT</span></td>
+                <td>Port Harcourt</td>
+                <td><span><span class="status-dot sd-pending"></span>Pending</span></td>
+                <td style="color:var(--text-3);">Never</td>
+                <td class="mono" style="color:var(--text-3);">0</td>
+                <td><div style="display:flex;gap:5px;"><button class="btn btn-secondary btn-sm">Resend Invite</button><button class="btn btn-danger btn-sm">Cancel</button></div></td>
+              </tr>
+              <tr>
+                <td><div class="agent-name-wrap"><div class="agent-row-avatar" style="background:#F3F4F6;color:#6B7280;">RA</div><div><div style="font-weight:700;color:var(--text-2);">Rotimi Adebayo</div><div style="font-size:11.5px;color:var(--text-3);font-family:var(--font-mono);">r.adebayo@mtn.com</div></div></div></td>
+                <td class="mono" style="color:var(--text-3);">MTN-F-04312</td>
+                <td><span class="badge b-neutral" style="opacity:.5;">AGENT</span></td>
+                <td style="color:var(--text-3);">Ibadan</td>
+                <td><span style="color:var(--text-3);"><span class="status-dot sd-inactive"></span>Inactive</span></td>
+                <td style="color:var(--text-3);">14 Mar 2026</td>
+                <td class="mono" style="color:var(--text-3);">0</td>
+                <td><button class="btn btn-secondary btn-sm">Reactivate</button></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="pagination">
+          <span>Showing 1–5 of 48 agents</span>
+          <div class="pg-btns">
+            <button class="pg-btn">‹</button>
+            <button class="pg-btn active">1</button>
+            <button class="pg-btn">2</button>
+            <button class="pg-btn">3</button>
+            <button class="pg-btn">›</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ─── FAT REGISTRY ─── -->
+    <div class="page" id="pg-registry">
+      <div class="pg-hdr">
+        <div class="pg-hdr-left"><div class="pg-title">FAT Registry</div><div class="pg-sub">76,412 installation sites · PostGIS spatial database</div></div>
+        <div class="pg-hdr-right"><button class="btn btn-secondary btn-sm">Export CSV</button><button class="btn btn-primary btn-sm" onclick="nav('add-site',null)">+ Add New Site</button></div>
+      </div>
+      <div class="filter-bar">
+        <div class="input-wrap" style="flex:1;max-width:280px;position:relative;"><svg class="input-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg><input type="text" style="padding-left:36px;" placeholder="Search serial, address..."></div>
+        <select style="width:130px;"><option>All Regions</option><option>Lagos</option><option>Abuja</option></select>
+        <select style="width:130px;"><option>All Equipment</option><option>FAT</option><option>FDT</option><option>Closure</option></select>
+        <div class="seg"><button class="seg-btn active">All</button><button class="seg-btn">70%+</button><button class="seg-btn">Full</button></div>
+      </div>
+      <div class="card">
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>Serial Number</th><th>Location</th><th>Type</th><th>Vendor</th><th>Port Utilization</th><th>Region</th><th>Status</th><th></th></tr></thead>
+            <tbody>
+              <tr><td class="mono">LOS-LAG-C-0042</td><td><div style="font-weight:700;">Lekki Phase 1</div><div style="font-size:11px;color:var(--text-3);">14 Admiralty Way</div></td><td><span class="badge b-neutral">FAT</span></td><td>Huawei</td><td><div class="u-bar-wrap"><div class="u-bar"><div class="u-fill low" style="width:68%;"></div></div><span class="u-pct">68%</span></div></td><td>Lagos</td><td><span class="badge b-success">Active</span></td><td><button class="btn btn-ghost btn-sm">View →</button></td></tr>
+              <tr><td class="mono">LOS-LAG-C-0218</td><td><div style="font-weight:700;">Lekki Phase 1</div><div style="font-size:11px;color:var(--text-3);">7 Freedom Way</div></td><td><span class="badge b-neutral">FAT</span></td><td>ZTE</td><td><div class="u-bar-wrap"><div class="u-bar"><div class="u-fill full" style="width:100%;"></div></div><span class="u-pct" style="color:#7F1D1D;font-weight:700;">100%</span></div></td><td>Lagos</td><td><span class="badge b-danger">Full</span></td><td><button class="btn btn-ghost btn-sm">View →</button></td></tr>
+              <tr><td class="mono">ABJ-FCT-C-0047</td><td><div style="font-weight:700;">Maitama</div><div style="font-size:11px;color:var(--text-3);">Adetokunbo Ademola</div></td><td><span class="badge b-neutral">FAT</span></td><td>Nokia</td><td><div class="u-bar-wrap"><div class="u-bar"><div class="u-fill full" style="width:100%;"></div></div><span class="u-pct" style="color:#7F1D1D;font-weight:700;">100%</span></div></td><td>Abuja</td><td><span class="badge b-danger">Full</span></td><td><button class="btn btn-ghost btn-sm">View →</button></td></tr>
+              <tr><td class="mono">LOS-LAG-C-0091</td><td><div style="font-weight:700;">Victoria Island</div><div style="font-size:11px;color:var(--text-3);">Sanusi Fafunwa</div></td><td><span class="badge b-neutral">FAT</span></td><td>Huawei</td><td><div class="u-bar-wrap"><div class="u-bar"><div class="u-fill high" style="width:87%;"></div></div><span class="u-pct" style="color:var(--not-covered);">87%</span></div></td><td>Lagos</td><td><span class="badge b-warn">At Risk</span></td><td><button class="btn btn-ghost btn-sm">View →</button></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="pagination"><span>Showing 1–4 of 76,412 records</span><div class="pg-btns"><button class="pg-btn">‹</button><button class="pg-btn active">1</button><button class="pg-btn">2</button><button class="pg-btn">…</button><button class="pg-btn">›</button></div></div>
+      </div>
+    </div>
+
+    <!-- ─── ADD NEW SITE ─── -->
+    <div class="page" id="pg-add-site">
+      <div class="pg-hdr">
+        <div class="pg-hdr-left"><div class="pg-title">Register New Installation Site</div><div class="pg-sub">POST /api/v1/installation/site · Geometry auto-generated from coordinates</div></div>
+        <button class="btn btn-secondary btn-sm" onclick="nav('registry',null)">← Registry</button>
+      </div>
+      <div class="prog-steps" style="padding:0 40px;margin-bottom:44px;">
+        <div class="prog-step active"><div class="prog-circle">1</div><div class="prog-line"></div><span class="prog-lbl">Site Details</span></div>
+        <div class="prog-step"><div class="prog-circle">2</div><div class="prog-line"></div><span class="prog-lbl">Coordinates</span></div>
+        <div class="prog-step"><div class="prog-circle">3</div><div class="prog-line"></div><span class="prog-lbl">Port Config</span></div>
+        <div class="prog-step"><div class="prog-circle">4</div><span class="prog-lbl">Review</span></div>
+      </div>
+      <div class="g2">
+        <div class="card">
+          <div class="card-hdr"><span class="card-title">Site Information</span></div>
+          <div class="card-body">
+            <div class="fg"><label>Equipment Serial Number *</label><input type="text" placeholder="e.g. LOS-LAG-C-0421"></div>
+            <div class="fg"><label>Equipment Name *</label><input type="text" placeholder="e.g. FAT-LOS-0421"></div>
+            <div class="g2" style="gap:12px;"><div class="fg" style="margin-bottom:0;"><label>Equipment Type *</label><select><option>FAT</option><option>FDT</option><option>Closure</option></select></div><div class="fg" style="margin-bottom:0;"><label>Vendor *</label><select><option>Huawei</option><option>ZTE</option><option>Nokia</option><option>Ericsson</option></select></div></div>
+            <div class="fg" style="margin-top:16px;"><label>Installation Address *</label><input type="text" placeholder="Full physical address"></div>
+            <div class="fg"><label>Location / Area *</label><input type="text" placeholder="e.g. Lekki Phase 1"></div>
+            <div class="g2" style="gap:12px;"><div class="fg" style="margin-bottom:0;"><label>Region *</label><select><option>Lagos</option><option>Abuja</option><option>Port Harcourt</option><option>Ibadan</option></select></div><div class="fg" style="margin-bottom:0;"><label>Sub-Region *</label><input type="text" placeholder="e.g. South West"></div></div>
+          </div>
+        </div>
+        <div>
+          <div class="card" style="margin-bottom:14px;">
+            <div class="card-hdr"><span class="card-title">GPS Coordinates *</span></div>
+            <div class="card-body">
+              <div class="g2" style="gap:12px;margin-bottom:12px;"><div class="fg" style="margin-bottom:0;"><label>Latitude</label><input type="number" placeholder="6.4281" step="0.0001"></div><div class="fg" style="margin-bottom:0;"><label>Longitude</label><input type="number" placeholder="3.4219" step="0.0001"></div></div>
+              <div class="mini-map"><div class="mini-map-grid"></div><div style="position:absolute;width:12px;height:12px;background:var(--mtn-yellow);border:2px solid white;border-radius:50%;box-shadow:0 0 12px rgba(255,203,0,0.8);"></div></div>
+              <div class="alert al-info" style="margin-top:12px;margin-bottom:0;font-size:12px;"><div class="alert-ico">ℹ</div>PostGIS geometry point auto-generated. Site immediately queryable after submit.</div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-hdr"><span class="card-title">Port Configuration *</span></div>
+            <div class="card-body">
+              <div class="g2" style="gap:12px;"><div class="fg" style="margin-bottom:0;"><label>Total Ports</label><input type="number" placeholder="16"></div><div class="fg" style="margin-bottom:0;"><label>Used at Registration</label><input type="number" placeholder="0"></div></div>
+              <div class="alert al-warn" style="margin-top:12px;margin-bottom:0;font-size:12px;"><div class="alert-ico">⚠</div>Used ports is normally 0 for new installs. WFM increments via PATCH /provision.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div style="margin-top:20px;display:flex;justify-content:flex-end;gap:10px;"><button class="btn btn-secondary">Save Draft</button><button class="btn btn-primary" style="padding:10px 28px;">Register Site →</button></div>
+    </div>
+
+    <!-- ─── API KEYS ─── -->
+    <div class="page" id="pg-api-keys">
+      <div class="pg-hdr">
+        <div class="pg-hdr-left"><div class="pg-title">API Key Management</div><div class="pg-sub">Per-channel keys · SHA-256 hashed · Constant-time comparison · Never stored in plaintext</div></div>
+        <button class="btn btn-primary btn-sm" onclick="openModal('modal-api-key')">+ Issue New Key</button>
+      </div>
+      <div class="card">
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>Channel</th><th>Key Preview</th><th>Rate Limit</th><th>Last Used</th><th>Created</th><th>Status</th><th></th></tr></thead>
+            <tbody>
+              <tr><td><span class="badge b-info">SALESFORCE</span></td><td class="mono">sk_sf_••••••••3a2f</td><td class="mono">500 req/min</td><td>2 mins ago</td><td>Jan 15, 2026</td><td><span class="badge b-success">Active</span></td><td><div style="display:flex;gap:5px;"><button class="btn btn-ghost btn-sm">Rotate</button><button class="btn btn-danger btn-sm">Revoke</button></div></td></tr>
+              <tr><td><span class="badge b-neutral">SALES_APP</span></td><td class="mono">sk_sa_••••••••9d1e</td><td class="mono">100 req/min</td><td>14s ago</td><td>Jan 15, 2026</td><td><span class="badge b-success">Active</span></td><td><div style="display:flex;gap:5px;"><button class="btn btn-ghost btn-sm">Rotate</button><button class="btn btn-danger btn-sm">Revoke</button></div></td></tr>
+              <tr><td><span class="badge b-neutral">WFM_SYSTEM</span></td><td class="mono">sk_wf_••••••••2c9d</td><td class="mono">1000 req/min</td><td>8 mins ago</td><td>Mar 1, 2026</td><td><span class="badge b-success">Active</span></td><td><div style="display:flex;gap:5px;"><button class="btn btn-ghost btn-sm">Rotate</button><button class="btn btn-danger btn-sm">Revoke</button></div></td></tr>
+              <tr><td><span class="badge b-neutral">TELESALES</span></td><td class="mono">sk_ts_••••••••4b8c</td><td class="mono">200 req/min</td><td>3h ago</td><td>Jan 15, 2026</td><td><span class="badge b-success">Active</span></td><td><div style="display:flex;gap:5px;"><button class="btn btn-ghost btn-sm">Rotate</button><button class="btn btn-danger btn-sm">Revoke</button></div></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ─── ALERTS ─── -->
+    <div class="page" id="pg-alerts">
+      <div class="pg-hdr">
+        <div class="pg-hdr-left"><div class="pg-title">Alerts Feed</div><div class="pg-sub">PORT_FULL and UTILIZATION_WARNING · All dispatched to fbbnetwork@mtn.com</div></div>
+        <button class="btn btn-secondary btn-sm">Export Log</button>
+      </div>
+      <div class="filter-bar">
+        <div class="seg"><button class="seg-btn">All</button><button class="seg-btn active">PORT_FULL</button><button class="seg-btn">UTIL_WARNING</button></div>
+        <select style="width:130px;margin-left:auto;"><option>Today</option><option>7 Days</option><option>30 Days</option></select>
+      </div>
+      <div class="card">
+        <div class="af-item"><div class="af-dot red">🔴</div><div class="af-content"><div class="af-title">Port exhausted — LOS-LAG-C-0218</div><div class="af-sub" style="margin-bottom:6px;">7 Freedom Way, Lekki Phase 1 · 16/16 ports · Lagos</div><div style="display:flex;gap:5px;flex-wrap:wrap;"><span class="badge b-danger">PORT_FULL</span><span class="badge b-neutral">Coverage Check trigger</span><span class="badge b-neutral">fbbnetwork@mtn.com</span></div></div><div style="text-align:right;flex-shrink:0;"><div class="af-time">09:43:12</div><div style="font-size:10px;color:var(--text-3);margin-top:2px;">Today</div></div></div>
+        <div class="af-item"><div class="af-dot red">🔴</div><div class="af-content"><div class="af-title">Port exhausted — ABJ-FCT-C-0047</div><div class="af-sub" style="margin-bottom:6px;">Adetokunbo Ademola, Maitama · 32/32 ports · Abuja</div><div style="display:flex;gap:5px;flex-wrap:wrap;"><span class="badge b-danger">PORT_FULL</span><span class="badge b-neutral">Coverage Check trigger</span><span class="badge b-neutral">fbbnetwork@mtn.com</span></div></div><div style="text-align:right;flex-shrink:0;"><div class="af-time">07:12:44</div><div style="font-size:10px;color:var(--text-3);margin-top:2px;">Today</div></div></div>
+        <div class="af-item"><div class="af-dot yel">⚠️</div><div class="af-content"><div class="af-title">Daily cron — 14 FATs at 70%+ utilization</div><div class="af-sub" style="margin-bottom:6px;">Batch report with CSV · 14 sites · Lagos + Abuja</div><div style="display:flex;gap:5px;flex-wrap:wrap;"><span class="badge b-warn">UTIL_WARNING</span><span class="badge b-neutral">Cron 08:00 WAT</span><span class="badge b-neutral">fbbnetwork@mtn.com</span></div></div><div style="text-align:right;flex-shrink:0;"><div class="af-time">08:00:01</div><div style="font-size:10px;color:var(--text-3);margin-top:2px;">Today</div></div></div>
+        <div class="pagination"><span>3 alerts today · 47 this month</span><div class="pg-btns"><button class="pg-btn active">1</button><button class="pg-btn">2</button><button class="pg-btn">›</button></div></div>
+      </div>
+    </div>
+
+    <!-- ─── MAP ─── -->
+    <div class="page" id="pg-map">
+      <div class="pg-hdr">
+        <div class="pg-hdr-left"><div class="pg-title">Coverage Map</div><div class="pg-sub">Interactive geospatial visualization · All active coverage zones and FAT sites</div></div>
+        <div class="pg-hdr-right"><button class="btn btn-secondary btn-sm">Draw Zone</button><button class="btn btn-secondary btn-sm">Export GeoJSON</button><button class="btn btn-primary btn-sm">Export PNG</button></div>
+      </div>
+      <div class="map-frame" style="height:580px;">
+        <div class="map-grid"></div>
+        <svg style="position:absolute;inset:0;width:100%;height:100%;opacity:.5;" viewBox="0 0 800 580" preserveAspectRatio="none">
+          <ellipse cx="350" cy="200" rx="160" ry="100" fill="#16A34A" opacity=".3" stroke="#16A34A" stroke-width="1.5"/>
+          <ellipse cx="550" cy="320" rx="110" ry="70" fill="#16A34A" opacity=".2" stroke="#16A34A" stroke-width="1.5"/>
+          <ellipse cx="200" cy="380" rx="80" ry="60" fill="#D97706" opacity=".2" stroke="#D97706" stroke-width="1.5"/>
+        </svg>
+        <div class="map-dot" style="width:12px;height:12px;background:var(--mtn-yellow);border:2px solid white;top:180px;left:340px;box-shadow:0 0 10px rgba(255,203,0,.6);"></div>
+        <div class="map-dot" style="width:10px;height:10px;background:var(--mtn-yellow);border:2px solid white;top:220px;left:400px;animation-delay:.5s;"></div>
+        <div class="map-dot" style="width:12px;height:12px;background:#DC2626;border:2px solid white;top:300px;left:540px;box-shadow:0 0 10px rgba(220,38,38,.6);animation-delay:1s;"></div>
+        <div class="map-dot" style="width:10px;height:10px;background:var(--near);border:2px solid white;top:350px;left:200px;animation-delay:1.5s;"></div>
+        <div class="map-ctrl"><div class="map-ctrl-btn">+</div><div class="map-ctrl-btn">−</div><div class="map-ctrl-btn" style="font-size:11px;">⊙</div></div>
+        <div class="map-layer-panel">
+          <div class="lp-title">Map Layers</div>
+          <div class="lp-item"><div class="lp-toggle on"></div>Coverage Zones</div>
+          <div class="lp-item"><div class="lp-toggle on"></div>FAT Markers</div>
+          <div class="lp-item"><div class="lp-toggle on"></div>Demand Heatmap</div>
+          <div class="lp-item"><div class="lp-toggle off"></div>Lead Score Overlay</div>
+          <div class="lp-item"><div class="lp-toggle off"></div>Expansion Zones</div>
+        </div>
+        <div class="map-search"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg><input placeholder="Search address or drop pin..."><button style="background:var(--mtn-yellow);border:none;border-radius:6px;padding:4px 10px;font-size:12px;font-weight:700;cursor:pointer;font-family:var(--font-mtn);">Go</button></div>
+        <div class="map-legend"><div class="leg-item"><div class="leg-dot" style="background:#16A34A;"></div>FTTH Coverage</div><div class="leg-item"><div class="leg-dot" style="background:var(--mtn-yellow);"></div>FAT (Available)</div><div class="leg-item"><div class="leg-dot" style="background:#DC2626;"></div>FAT (Full)</div><div class="leg-item"><div class="leg-dot" style="background:var(--near);"></div>FAT (70%+)</div></div>
+        <div style="position:absolute;bottom:12px;right:12px;background:rgba(22,163,74,0.9);border-radius:6px;padding:5px 10px;font-size:11px;color:white;font-weight:700;">● GIS Live · 76,412 sites</div>
+      </div>
+    </div>
+
+    <!-- ─── EXPANSION ─── -->
+    <div class="page" id="pg-expansion">
+      <div class="pg-hdr">
+        <div class="pg-hdr-left"><div class="pg-title">Expansion Engine</div><div class="pg-sub">DBSCAN spatial clustering · 90-day query history · Last run: Today 01:00 WAT · 247 clusters</div></div>
+        <div class="pg-hdr-right"><button class="btn btn-secondary btn-sm">Export Report</button><button class="btn btn-primary btn-sm">Trigger Manual Run</button></div>
+      </div>
+      <div class="stat-grid" style="margin-bottom:22px;">
+        <div class="stat-card" style="--sc-accent:var(--mtn-yellow);"><div class="stat-label">Total Clusters</div><div class="stat-val">247</div><div class="stat-delta">Across 4 states</div></div>
+        <div class="stat-card" style="--sc-accent:var(--not-covered);"><div class="stat-label">High Priority</div><div class="stat-val">18</div><div class="stat-delta down">Score 80+</div></div>
+        <div class="stat-card" style="--sc-accent:var(--covered);"><div class="stat-label">Demand Queries</div><div class="stat-val">84.2K</div><div class="stat-delta">90-day NOT_COVERED hits</div></div>
+        <div class="stat-card" style="--sc-accent:var(--info);"><div class="stat-label">Distinct Addresses</div><div class="stat-val">31.4K</div><div class="stat-delta">Unique locations</div></div>
+      </div>
+      <div class="g3">
+        <div class="cluster-card"><div class="cc-hdr"><div class="cc-rank">1</div><div style="flex:1;margin-left:10px;"><div style="font-weight:700;font-size:14px;">Sangotedo, Lagos</div><div style="font-size:11px;color:var(--text-3);margin-top:2px;">6.4301°N, 3.5871°E</div></div><span class="badge b-hot">Score 92</span></div><div class="cc-body"><div class="cc-stats"><div class="cc-stat"><div class="cc-stat-lbl">Queries</div><div class="cc-stat-val">847</div></div><div class="cc-stat"><div class="cc-stat-lbl">Nearest FAT</div><div class="cc-stat-val">380m</div></div><div class="cc-stat"><div class="cc-stat-lbl">Addresses</div><div class="cc-stat-val">210</div></div><div class="cc-stat"><div class="cc-stat-lbl">Region</div><div class="cc-stat-val" style="font-size:13px;">Lagos</div></div></div><button class="btn btn-primary btn-sm" style="width:100%;justify-content:center;margin-top:10px;">View on Map</button></div></div>
+        <div class="cluster-card"><div class="cc-hdr"><div class="cc-rank">2</div><div style="flex:1;margin-left:10px;"><div style="font-weight:700;font-size:14px;">Kubwa, Abuja</div><div style="font-size:11px;color:var(--text-3);margin-top:2px;">9.0913°N, 7.3227°E</div></div><span class="badge b-hot">Score 88</span></div><div class="cc-body"><div class="cc-stats"><div class="cc-stat"><div class="cc-stat-lbl">Queries</div><div class="cc-stat-val">621</div></div><div class="cc-stat"><div class="cc-stat-lbl">Nearest FAT</div><div class="cc-stat-val">510m</div></div><div class="cc-stat"><div class="cc-stat-lbl">Addresses</div><div class="cc-stat-val">156</div></div><div class="cc-stat"><div class="cc-stat-lbl">Region</div><div class="cc-stat-val" style="font-size:13px;">Abuja</div></div></div><button class="btn btn-primary btn-sm" style="width:100%;justify-content:center;margin-top:10px;">View on Map</button></div></div>
+        <div class="cluster-card"><div class="cc-hdr"><div class="cc-rank">3</div><div style="flex:1;margin-left:10px;"><div style="font-weight:700;font-size:14px;">Rumuola, PH</div><div style="font-size:11px;color:var(--text-3);margin-top:2px;">4.8156°N, 7.0498°E</div></div><span class="badge b-warm">Score 76</span></div><div class="cc-body"><div class="cc-stats"><div class="cc-stat"><div class="cc-stat-lbl">Queries</div><div class="cc-stat-val">498</div></div><div class="cc-stat"><div class="cc-stat-lbl">Nearest FAT</div><div class="cc-stat-val">1.2km</div></div><div class="cc-stat"><div class="cc-stat-lbl">Addresses</div><div class="cc-stat-val">98</div></div><div class="cc-stat"><div class="cc-stat-lbl">Region</div><div class="cc-stat-val" style="font-size:13px;">PH</div></div></div><button class="btn btn-primary btn-sm" style="width:100%;justify-content:center;margin-top:10px;">View on Map</button></div></div>
+      </div>
+    </div>
+
+    <!-- Placeholder pages -->
+    <div class="page" id="pg-bulk"><div class="pg-hdr"><div class="pg-hdr-left"><div class="pg-title">Bulk Checker</div><div class="pg-sub">Batch eligibility check for up to 500 records · Salesforce CRM integration</div></div></div><div class="g2"><div class="card"><div class="card-hdr"><span class="card-title">Upload CSV</span></div><div class="card-body"><div class="upload-zone"><div class="upload-ico">📄</div><div class="upload-title">Drop CSV or click to browse</div><div class="upload-sub">Columns: referenceId, latitude, longitude · Max 500 rows</div></div><div style="margin-top:14px;"><div class="fg"><label>Channel</label><select><option>SALESFORCE</option><option>MARKETING</option></select></div><button class="btn btn-primary" style="width:100%;justify-content:center;">Submit Batch Job</button></div></div></div><div class="card"><div class="card-hdr"><span class="card-title">Recent Jobs</span></div><div class="af-item"><div style="flex:1;"><div style="display:flex;justify-content:space-between;margin-bottom:4px;"><span style="font-weight:700;font-size:13px;">batch-a4f2d...</span><span class="badge b-success">COMPLETED</span></div><div style="font-size:12px;color:var(--text-3);font-family:var(--font-mono);">500 records · 47.3s · SALESFORCE</div></div><button class="btn btn-secondary btn-sm" style="flex-shrink:0;margin-left:12px;">Download</button></div><div class="af-item"><div style="flex:1;"><div style="display:flex;justify-content:space-between;margin-bottom:4px;"><span style="font-weight:700;font-size:13px;">batch-9c31e...</span><span class="badge b-warn">PROCESSING</span></div><div style="font-size:12px;color:var(--text-3);font-family:var(--font-mono);">250 records · running... · MARKETING</div></div></div><div class="af-item"><div style="flex:1;"><div style="display:flex;justify-content:space-between;margin-bottom:4px;"><span style="font-weight:700;font-size:13px;">batch-2e88b...</span><span class="badge b-danger">FAILED</span></div><div style="font-size:12px;color:var(--text-3);font-family:var(--font-mono);">180 records · Geocoding timeout</div></div><button class="btn btn-danger btn-sm" style="flex-shrink:0;margin-left:12px;">Retry</button></div></div></div></div>
+    <div class="page" id="pg-utilization"><div class="pg-hdr"><div class="pg-hdr-left"><div class="pg-title">Port Utilization Monitor</div><div class="pg-sub">FATs at or above threshold · Cron alert daily 08:00 WAT to fbbnetwork@mtn.com</div></div><div class="pg-hdr-right"><button class="btn btn-secondary btn-sm">Export CSV</button><button class="btn btn-primary btn-sm">Send Manual Alert</button></div></div><div class="stat-grid" style="margin-bottom:20px;"><div class="stat-card" style="--sc-accent:#7F1D1D;"><div class="stat-label">100% Full</div><div class="stat-val" style="color:#7F1D1D;">3</div><div class="stat-delta down">Immediate action</div></div><div class="stat-card" style="--sc-accent:var(--not-covered);"><div class="stat-label">90–99% Critical</div><div class="stat-val" style="color:var(--not-covered);">4</div><div class="stat-delta down">Action within 48h</div></div><div class="stat-card" style="--sc-accent:var(--near);"><div class="stat-label">70–89% Warning</div><div class="stat-val" style="color:var(--near);">7</div><div class="stat-delta">In cron alert</div></div><div class="stat-card" style="--sc-accent:var(--mtn-yellow);"><div class="stat-label">Last Alert</div><div class="stat-val" style="font-size:22px;">08:00</div><div class="stat-delta">Today · 14 FATs</div></div></div><div class="card"><div class="tbl-wrap"><table><thead><tr><th>Serial</th><th>Address</th><th>Ports</th><th>Utilization</th><th>Region</th><th>Alert Sent</th><th></th></tr></thead><tbody><tr><td class="mono">LOS-LAG-C-0218</td><td>7 Freedom Way, Lekki</td><td class="mono">16/16</td><td><div class="u-bar-wrap"><div class="u-bar"><div class="u-fill full" style="width:100%;"></div></div><span class="u-pct" style="color:#7F1D1D;font-weight:700;">100%</span></div></td><td>Lagos</td><td><span class="badge b-danger" style="font-size:10px;">PORT_FULL · 09:43</span></td><td><button class="btn btn-secondary btn-sm">Raise Ticket</button></td></tr><tr><td class="mono">LOS-LAG-C-0091</td><td>Sanusi Fafunwa, V/Island</td><td class="mono">14/16</td><td><div class="u-bar-wrap"><div class="u-bar"><div class="u-fill high" style="width:87%;"></div></div><span class="u-pct" style="color:var(--not-covered);">87%</span></div></td><td>Lagos</td><td><span class="badge b-warn" style="font-size:10px;">Cron · 08:00</span></td><td><button class="btn btn-secondary btn-sm">Raise Ticket</button></td></tr></tbody></table></div></div></div>
+    <div class="page" id="pg-leads"><div class="pg-hdr"><div class="pg-hdr-left"><div class="pg-title">Lead Scoring</div><div class="pg-sub">Composite 0–100 score · 5 dimensions · HOT / WARM / PIPELINE / NOT READY</div></div></div><div class="split"><div class="card"><div class="card-hdr"><span class="card-title">Score a Location</span></div><div class="card-body"><div class="fg"><label>Latitude</label><input type="number" value="6.4281" step="0.0001"></div><div class="fg"><label>Longitude</label><input type="number" value="3.4219" step="0.0001"></div><button class="btn btn-primary" style="width:100%;justify-content:center;">Calculate Score</button></div></div><div class="card"><div class="card-hdr"><span class="card-title">Score Result</span></div><div class="card-body"><div style="display:flex;align-items:center;gap:24px;margin-bottom:24px;"><div style="position:relative;width:96px;height:96px;flex-shrink:0;"><svg viewBox="0 0 100 100" style="transform:rotate(-90deg);"><circle cx="50" cy="50" r="42" fill="none" stroke="var(--border)" stroke-width="10"/><circle cx="50" cy="50" r="42" fill="none" stroke="var(--mtn-yellow)" stroke-width="10" stroke-dasharray="264" stroke-dashoffset="46" stroke-linecap="round"/></svg><div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;"><div style="font-size:26px;font-weight:800;letter-spacing:-0.03em;">84</div><div style="font-size:10px;color:var(--text-3);">/ 100</div></div></div><div><div style="font-size:22px;font-weight:800;color:#B91C1C;letter-spacing:-0.02em;">HOT LEAD</div><div style="font-size:13px;color:var(--text-2);margin-top:4px;">Immediate installation feasible</div></div></div><div class="score-dim"><span class="sdim-lbl">Distance to nearest FAT</span><span class="sdim-wt">40%</span><div class="sdim-bar"><div class="sdim-fill" style="width:92%;"></div></div><span class="sdim-val">92</span></div><div class="score-dim"><span class="sdim-lbl">Available port capacity</span><span class="sdim-wt">20%</span><div class="sdim-bar"><div class="sdim-fill" style="width:76%;"></div></div><span class="sdim-val">76</span></div><div class="score-dim"><span class="sdim-lbl">Demand density (90d)</span><span class="sdim-wt">20%</span><div class="sdim-bar"><div class="sdim-fill" style="width:80%;"></div></div><span class="sdim-val">80</span></div><div class="score-dim"><span class="sdim-lbl">Build cost proxy</span><span class="sdim-wt">10%</span><div class="sdim-bar"><div class="sdim-fill" style="width:72%;"></div></div><span class="sdim-val">72</span></div><div class="score-dim"><span class="sdim-lbl">Conversion rate</span><span class="sdim-wt">10%</span><div class="sdim-bar"><div class="sdim-fill" style="width:68%;"></div></div><span class="sdim-val">68</span></div></div></div></div></div>
+    <div class="page" id="pg-heatmap"><div class="pg-hdr"><div class="pg-hdr-left"><div class="pg-title">Demand Heatmap</div><div class="pg-sub">Aggregated query density · Every NOT_COVERED hit is a demand signal</div></div><div class="pg-hdr-right"><button class="btn btn-secondary btn-sm">Export GeoJSON</button><button class="btn btn-primary btn-sm">Export PNG</button></div></div><div class="map-frame" style="height:500px;"><div class="map-grid"></div><svg style="position:absolute;inset:0;width:100%;height:100%;" viewBox="0 0 800 500" preserveAspectRatio="none"><defs><radialGradient id="h1"><stop offset="0%" stop-color="#DC2626" stop-opacity=".65"/><stop offset="100%" stop-color="#DC2626" stop-opacity="0"/></radialGradient><radialGradient id="h2"><stop offset="0%" stop-color="#D97706" stop-opacity=".55"/><stop offset="100%" stop-color="#D97706" stop-opacity="0"/></radialGradient><radialGradient id="h3"><stop offset="0%" stop-color="#FFCB00" stop-opacity=".45"/><stop offset="100%" stop-color="#FFCB00" stop-opacity="0"/></radialGradient></defs><ellipse cx="350" cy="250" rx="120" ry="80" fill="url(#h1)"/><ellipse cx="200" cy="150" rx="80" ry="60" fill="url(#h2)"/><ellipse cx="580" cy="350" rx="70" ry="55" fill="url(#h2)"/><ellipse cx="480" cy="120" rx="50" ry="40" fill="url(#h3)"/></svg><div class="map-legend"><div class="leg-item"><div class="leg-dot" style="background:#DC2626;"></div>High Demand (500+)</div><div class="leg-item"><div class="leg-dot" style="background:#D97706;"></div>Medium (200–499)</div><div class="leg-item"><div class="leg-dot" style="background:#FFCB00;"></div>Low (50–199)</div></div></div></div>
+    <div class="page" id="pg-audit"><div class="pg-hdr"><div class="pg-hdr-left"><div class="pg-title">Audit Log</div><div class="pg-sub">All system actions · Pseudonymized · NDPR compliant</div></div><button class="btn btn-secondary btn-sm">Export</button></div><div class="card"><div class="tbl-wrap"><table><thead><tr><th>Timestamp</th><th>Action</th><th>Actor</th><th>Channel</th><th>Detail</th><th>Result</th></tr></thead><tbody><tr><td class="mono" style="font-size:11px;">09:43:12</td><td style="font-weight:600;">COVERAGE_CHECK</td><td class="mono" style="font-size:11.5px;">usr_***4421</td><td><span class="badge b-neutral" style="font-size:10px;">SALES_APP</span></td><td class="mono" style="font-size:11.5px;">6.4281, 3.4219</td><td><span class="badge b-covered" style="font-size:10px;">COVERED</span></td></tr><tr><td class="mono" style="font-size:11px;">09:43:10</td><td style="font-weight:600;">PORT_FULL_ALERT</td><td class="mono" style="font-size:11.5px;">SYSTEM</td><td><span class="badge b-info" style="font-size:10px;">CRON</span></td><td class="mono" style="font-size:11.5px;">LOS-LAG-C-0218</td><td><span class="badge b-warn" style="font-size:10px;">EMAIL_SENT</span></td></tr><tr><td class="mono" style="font-size:11px;">08:00:01</td><td style="font-weight:600;">CRON_UTIL_ALERT</td><td class="mono" style="font-size:11.5px;">SYSTEM</td><td><span class="badge b-info" style="font-size:10px;">CRON</span></td><td class="mono" style="font-size:11.5px;">14 FATs ≥70%</td><td><span class="badge b-warn" style="font-size:10px;">EMAIL_SENT</span></td></tr><tr><td class="mono" style="font-size:11px;">07:55:03</td><td style="font-weight:600;">AGENT_INVITE</td><td class="mono" style="font-size:11.5px;">adm_***0001</td><td><span class="badge b-neutral" style="font-size:10px;">PORTAL</span></td><td class="mono" style="font-size:11.5px;">b.usman@mtn.com</td><td><span class="badge b-success" style="font-size:10px;">SENT</span></td></tr><tr><td class="mono" style="font-size:11px;">07:12:44</td><td style="font-weight:600;">PROVISION_UPDATE</td><td class="mono" style="font-size:11.5px;">WFM_SYSTEM</td><td><span class="badge b-neutral" style="font-size:10px;">API</span></td><td class="mono" style="font-size:11.5px;">LOS-LAG-C-0218 +1</td><td><span class="badge b-success" style="font-size:10px;">200 OK</span></td></tr></tbody></table></div><div class="pagination"><span>5 of 48,219 audit entries</span><div class="pg-btns"><button class="pg-btn">‹</button><button class="pg-btn active">1</button><button class="pg-btn">2</button><button class="pg-btn">›</button></div></div></div></div>
+    <div class="page" id="pg-gis"><div class="pg-hdr"><div class="pg-hdr-left"><div class="pg-title">GIS Sync Status</div><div class="pg-sub">MTN GIS Infrastructure Feed · Nightly ETL at 02:00 WAT</div></div><button class="btn btn-primary btn-sm">Trigger Manual Sync</button></div><div class="g2"><div class="card"><div class="card-hdr"><span class="card-title">Latest Sync Run</span></div><div class="card-body"><div class="det-row"><span class="det-k">Status</span><span class="det-v"><span class="badge b-success">✓ Completed</span></span></div><div class="det-row"><span class="det-k">Started</span><span class="det-v mono">Today 02:00:01 WAT</span></div><div class="det-row"><span class="det-k">Completed</span><span class="det-v mono">Today 02:14:38 WAT</span></div><div class="det-row"><span class="det-k">Records</span><span class="det-v mono">76,412</span></div><div class="det-row"><span class="det-k">New Sites</span><span class="det-v mono">+14</span></div><div class="det-row"><span class="det-k">Freshness Score</span><span class="det-v"><span class="badge b-success">98.7%</span></span></div></div></div><div class="card"><div class="card-hdr"><span class="card-title">Sync History</span></div><div style="padding:20px;"><ul class="timeline"><li class="tl-item"><div class="tl-dot" style="background:var(--covered-bg);color:var(--covered);">✓</div><div class="tl-content"><div class="tl-title">Sync completed</div><div class="tl-time">Today · 02:14 WAT</div><div class="tl-desc">76,412 records · +14 new sites · 14m 37s</div></div></li><li class="tl-item"><div class="tl-dot" style="background:var(--not-covered-bg);color:var(--not-covered);">✗</div><div class="tl-content"><div class="tl-title">Sync failed — SFTP timeout</div><div class="tl-time">2 days ago · 02:00 WAT</div><div class="tl-desc">Stale flag set on all coverage responses. Retried at 04:00 — succeeded.</div></div></li><li class="tl-item"><div class="tl-dot" style="background:var(--covered-bg);color:var(--covered);">✓</div><div class="tl-content"><div class="tl-title">Sync completed</div><div class="tl-time">3 days ago · 02:09 WAT</div><div class="tl-desc">76,391 records · +3 new sites</div></div></li></ul></div></div></div><div class="alert al-warn" style="margin-top:20px;"><div class="alert-ico">⚠</div><div>If the GIS feed fails to sync, <strong>isFibreCoverage returns null</strong> with <span class="mono">data_freshness: STALE</span>. Upstream systems must not proceed to payment when this flag is present.</div></div></div>
+    <div class="page" id="pg-profile"><div class="pg-hdr"><div class="pg-hdr-left"><div class="pg-title">My Profile</div><div class="pg-sub">Your agent account settings</div></div></div><div class="g2"><div class="card"><div class="card-hdr"><span class="card-title">Account Details</span></div><div class="card-body"><div style="display:flex;align-items:center;gap:16px;margin-bottom:24px;padding-bottom:20px;border-bottom:1px solid var(--border);"><div style="width:56px;height:56px;border-radius:50%;background:var(--mtn-yellow);color:var(--mtn-black);font-size:20px;font-weight:800;display:flex;align-items:center;justify-content:center;">SO</div><div><div style="font-size:18px;font-weight:800;">Seyi Oladipo</div><div style="font-size:12.5px;color:var(--text-3);font-family:var(--font-mono);">s.oladipo@mtn.com</div><div style="margin-top:4px;"><span class="badge b-danger">ADMIN</span></div></div></div><div class="det-row"><span class="det-k">Staff ID</span><span class="det-v mono">MTN-F-04301</span></div><div class="det-row"><span class="det-k">Region</span><span class="det-v">Lagos</span></div><div class="det-row"><span class="det-k">Last Login</span><span class="det-v mono">Today 09:12 WAT</span></div><div class="det-row"><span class="det-k">Account Status</span><span class="det-v"><span class="badge b-success">Active</span></span></div></div></div><div class="card"><div class="card-hdr"><span class="card-title">Change Password</span></div><div class="card-body"><div class="fg"><label>Current Password</label><input type="password" placeholder="Enter current password"></div><div class="fg"><label>New Password</label><input type="password" placeholder="Min. 8 characters"></div><div class="fg"><label>Confirm New Password</label><input type="password" placeholder="Repeat new password"></div><button class="btn btn-primary" style="margin-top:4px;">Update Password</button></div></div></div></div>
+  </div><!-- /main -->
+</div><!-- /app -->
+
+<!-- ══ MODAL: INVITE AGENT ══ -->
+<div class="modal-back" id="modal-invite">
+  <div class="modal">
+    <div class="modal-hdr">
+      <span class="modal-title">Invite New Agent</span>
+      <button class="modal-close" onclick="closeModal('modal-invite')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="alert al-info" style="font-size:12.5px;"><div class="alert-ico">ℹ</div>An invite link will be sent to the agent's MTN email. Links expire in 24 hours. The agent sets their own password on first login.</div>
+      <div class="fg"><label>Full Name *</label><input type="text" placeholder="e.g. Emeka Okonkwo"></div>
+      <div class="fg"><label>MTN Staff Email *</label><input type="email" placeholder="e.g. e.okonkwo@mtn.com"></div>
+      <div class="fg"><label>Staff ID *</label><input type="text" placeholder="e.g. MTN-F-04521"></div>
+      <div class="g2" style="gap:12px;">
+        <div class="fg" style="margin-bottom:0;"><label>Role *</label><select><option>AGENT</option><option>ANALYST</option><option>ADMIN</option></select></div>
+        <div class="fg" style="margin-bottom:0;"><label>Region *</label><select><option>Lagos</option><option>Abuja</option><option>Port Harcourt</option><option>Ibadan</option></select></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModal('modal-invite')">Cancel</button>
+      <button class="btn btn-primary" onclick="closeModal('modal-invite')">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+        Send Invite
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ══ MODAL: ISSUE API KEY ══ -->
+<div class="modal-back" id="modal-api-key">
+  <div class="modal">
+    <div class="modal-hdr">
+      <span class="modal-title">Issue New API Key</span>
+      <button class="modal-close" onclick="closeModal('modal-api-key')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="alert al-warn" style="font-size:12.5px;"><div class="alert-ico">⚠</div>The raw key is shown <strong>only once</strong> after issuance and never stored in plaintext. Store it securely immediately.</div>
+      <div class="fg"><label>Channel *</label><select><option>SALES_APP</option><option>TELESALES</option><option>SALESFORCE</option><option>MARKETING</option><option>WFM_SYSTEM</option><option>USSD</option><option>API</option></select></div>
+      <div class="fg"><label>Rate Limit (req/min) *</label><input type="number" placeholder="e.g. 100"></div>
+      <div class="fg"><label>Description</label><input type="text" placeholder="e.g. Salesforce CRM integration key"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModal('modal-api-key')">Cancel</button>
+      <button class="btn btn-primary" onclick="closeModal('modal-api-key')">Generate Key</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── AUTH ──
+function showAuth(screen) {
+  document.querySelectorAll('.auth-shell').forEach(s => s.classList.remove('visible'));
+  document.querySelectorAll('.app-shell').forEach(s => s.classList.remove('visible'));
+  const el = document.getElementById('auth-' + screen);
+  if (el) el.classList.add('visible');
+}
+
+function doLogin() {
+  showAuth('');
+  document.getElementById('app').classList.add('visible');
+}
+
+// ── NAV ──
+const pageTitles = {
+  dashboard:'Dashboard', check:'Coverage Check', map:'Coverage Map',
+  bulk:'Bulk Checker', registry:'FAT Registry', utilization:'Port Utilization',
+  'add-site':'Add New Site', leads:'Lead Scoring', expansion:'Expansion Engine',
+  heatmap:'Demand Heatmap', agents:'Agent Management', 'api-keys':'API Keys',
+  alerts:'Alerts Feed', audit:'Audit Log', gis:'GIS Sync', profile:'My Profile'
+};
+
+function nav(id, btn) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.sb-item').forEach(b => b.classList.remove('active'));
+  const pg = document.getElementById('pg-' + id);
+  if (pg) pg.classList.add('active');
+  if (btn) btn.classList.add('active');
+  const titleEl = document.getElementById('page-title');
+  if (titleEl) titleEl.textContent = pageTitles[id] || id;
+}
+
+// ── COVERAGE CHECK ──
+function switchMode(btn, mode) {
+  document.querySelectorAll('.tab').forEach(t => { if (t.parentElement.classList.contains('tabs') && t.parentElement.parentElement.classList.contains('card-hdr')) t.classList.remove('active'); });
+  btn.classList.add('active');
+  ['coords','address','plus'].forEach(m => {
+    const el = document.getElementById('m-' + m);
+    if (el) el.style.display = (m === mode) ? 'block' : 'none';
+  });
+}
+
+function runCheck() {
+  const states = ['r-covered','r-portfull','r-near','r-notcovered','r-stale'];
+  document.getElementById('r-idle').style.display = 'none';
+  states.forEach(s => { const el = document.getElementById(s); if(el) el.style.display='none'; });
+  document.getElementById('r-loading').style.display = 'block';
+  const pick = states[Math.floor(Math.random() * states.length)];
+  setTimeout(() => {
+    document.getElementById('r-loading').style.display = 'none';
+    const el = document.getElementById(pick);
+    if (el) el.style.display = 'block';
+  }, 1800);
+}
+
+// ── MODALS ──
+function openModal(id) { document.getElementById(id).classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+document.querySelectorAll('.modal-back').forEach(m => {
+  m.addEventListener('click', e => { if (e.target === m) m.classList.remove('open'); });
+});
+
+// ── MAP LAYER TOGGLES ──
+document.querySelectorAll('.lp-toggle').forEach(btn => {
+  btn.addEventListener('click', () => { btn.classList.toggle('on'); btn.classList.toggle('off'); });
+});
+
+// ── PASSWORD STRENGTH ──
+function checkPwStrength(val) {
+  const bars = ['pwb1','pwb2','pwb3','pwb4'];
+  const lbl = document.getElementById('pw-lbl');
+  bars.forEach(b => { document.getElementById(b).className = 'pw-bar'; });
+  if (!val) { lbl.textContent = 'Enter a password'; return; }
+  let score = 0;
+  if (val.length >= 8) score++;
+  if (/[A-Z]/.test(val)) score++;
+  if (/[0-9]/.test(val)) score++;
+  if (/[^A-Za-z0-9]/.test(val)) score++;
+  const levels = ['','weak','fair','good','great'];
+  const labels = ['','Too weak','Fair','Good','Strong'];
+  for (let i = 0; i < score; i++) document.getElementById(bars[i]).classList.add(levels[score]);
+  lbl.textContent = labels[score] || 'Enter a password';
+}
+</script>
+</body>
+</html>
